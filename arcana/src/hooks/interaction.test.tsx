@@ -68,12 +68,12 @@ describe('useMediaQuery', () => {
 });
 
 describe('useMotionPreferences', () => {
-  it('移动设备降低 DPR、粒子数量并关闭 Bloom', () => {
+  it('移动设备采用 2x DPR 画布、较低粒子并关闭 Bloom', () => {
     mockMediaQuery(true);
     const { result } = renderHook(() => useMotionPreferences());
     expect(result.current.compact).toBe(true);
     expect(result.current.reducedMotion).toBe(true);
-    expect(result.current.dpr).toBe(1.3);
+    expect(result.current.dpr).toBe(2);
     expect(result.current.bloom).toBe(false);
     expect(result.current.ambientMotion).toBe(0);
     expect(result.current.durationScale).toBeLessThan(1);

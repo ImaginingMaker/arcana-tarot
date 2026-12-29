@@ -31,7 +31,8 @@ export function useMotionPreferences(): RenderProfile & { paused: boolean } {
       paused,
       ambientMotion: reducedMotion ? 0 : 1,
       durationScale: reducedMotion ? 0.025 : 1,
-      dpr: compact || reducedMotion ? 1.3 : 1.75,
+      // 手机屏幕多为 2x/3x DPR：1.3 会让整个 3D 画布被放大而发虚，限制到 2x 兼顾清晰度与性能。
+      dpr: compact ? 2 : reducedMotion ? 1.5 : 1.75,
       bloom: !compact,
       particleScale: compact || reducedMotion ? 0.38 : 1,
     }),
