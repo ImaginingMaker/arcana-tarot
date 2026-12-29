@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { DECKS } from '../../data/decks';
 import { useReadingStore } from '../../store/useReadingStore';
 
@@ -12,8 +13,16 @@ export function DeckSelectOverlay() {
     DECKS.findIndex((deck) => deck.id === activeDeckId),
   );
   const deck = DECKS[index];
-  const prev = DECKS[(index - 1 + DECKS.length) % DECKS.length];
-  const next = DECKS[(index + 1) % DECKS.length];
+  const hasPrev = index > 0;
+  const hasNext = index < DECKS.length - 1;
+  const prev = hasPrev ? DECKS[index - 1] : null;
+  const next = hasNext ? DECKS[index + 1] : null;
+
+  const previousIndexRef = useRef(index);
+  const direction = index > previousIndexRef.current ? 'next' : index < previousIndexRef.current ? 'prev' : 'initial';
+  useEffect(() => {
+    previousIndexRef.current = index;
+  }, [index]);
 
   return (
     <section className="deck-select overlay-layer">
@@ -26,8 +35,8 @@ export function DeckSelectOverlay() {
       <button
         type="button"
         className="nav-arrow nav-arrow--left"
-        onClick={() => setActiveDeck(prev.id)}
-        disabled={enteringDeck}
+        onClick={() => prev && setActiveDeck(prev.id)}
+        disabled={enteringDeck || !prev}
         aria-label="上一套牌组"
       >
         ‹
@@ -35,15 +44,15 @@ export function DeckSelectOverlay() {
       <button
         type="button"
         className="nav-arrow nav-arrow--right"
-        onClick={() => setActiveDeck(next.id)}
-        disabled={enteringDeck}
+        onClick={() => next && setActiveDeck(next.id)}
+        disabled={enteringDeck || !next}
         aria-label="下一套牌组"
       >
         ›
       </button>
 
       <div className="deck-select__bottom">
-        <article className="deck-info" key={deck.id}>
+        <article className={`deck-info deck-info--${direction}`} key={deck.id}>
           <p className="deck-info__meta">
             <span>{deck.era}</span>
             <i className="dot" />

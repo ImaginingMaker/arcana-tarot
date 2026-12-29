@@ -21,20 +21,34 @@ describe('DeckSelectOverlay', () => {
     expect(activeTab.getAttribute('aria-selected')).toBe('true');
   });
 
-  it('navigates with the arrow buttons and wraps around', async () => {
+  it('navigates linearly with arrows and stops at both ends without wrapping', async () => {
     render(<DeckSelectOverlay />);
-    fireEvent.click(screen.getByRole('button', { name: '下一套牌组' }));
+    const prev = screen.getByRole('button', { name: '上一套牌组' }) as HTMLButtonElement;
+    const next = screen.getByRole('button', { name: '下一套牌组' }) as HTMLButtonElement;
+    expect(prev.disabled).toBe(true);
+    expect(next.disabled).toBe(false);
+
+    fireEvent.click(next);
     await waitFor(() => expect(useReadingStore.getState().activeDeckId).toBe('marseille'));
     expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('马赛塔罗');
     expect(screen.getByText('78 张', { selector: '.deck-info__meta span' })).toBeTruthy();
+    expect(prev.disabled).toBe(false);
 
-    fireEvent.click(screen.getByRole('button', { name: '上一套牌组' }));
+    fireEvent.click(prev);
     await waitFor(() => expect(useReadingStore.getState().activeDeckId).toBe('rider-waite'));
+    expect(prev.disabled).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: '上一套牌组' }));
+    fireEvent.click(screen.getByRole('tab', { name: '维斯康提-斯福尔扎塔罗' }));
     await waitFor(() => expect(useReadingStore.getState().activeDeckId).toBe('visconti-sforza'));
     expect(screen.getByText('73 张', { selector: '.deck-info__meta span' })).toBeTruthy();
     expect(screen.getByText(/存世 73\/78 张/)).toBeTruthy();
+    expect(next.disabled).toBe(true);
+    expect(prev.disabled).toBe(false);
+
+    // 到达末张后继续点下一张不会绕回开头，也不改变当前选择。
+    fireEvent.click(next);
+    expect(useReadingStore.getState().activeDeckId).toBe('visconti-sforza');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('维斯康提-斯福尔扎塔罗');
   });
 
   it('selects decks from the dot tabs', async () => {

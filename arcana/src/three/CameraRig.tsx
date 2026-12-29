@@ -6,13 +6,15 @@ import { useRenderProfile } from './RenderProfileContext';
 
 interface CameraRigProps {
   mode: 'select' | 'reading';
+  /** 选牌场景里弹簧的实时速度，用来让镜头在滑动时先退后、再压近。 */
+  kineticRef?: { current: number };
 }
 
 /**
  * Cinematic camera: responsive framing for narrow viewports, gentle pointer parallax,
  * slow breathing drift, and a lateral dolly on desktop when the reading panel opens.
  */
-export function CameraRig({ mode }: CameraRigProps) {
+export function CameraRig({ mode, kineticRef }: CameraRigProps) {
   const { camera, size, pointer } = useThree();
   const phase = useReadingStore((state) => state.phase);
   const profile = useRenderProfile();
@@ -36,18 +38,26 @@ export function CameraRig({ mode }: CameraRigProps) {
       mode === 'reading' && spreadId === 'celtic' && (phase === 'draw' || phase === 'reveal') ? 1.9 : 0;
     const extraDist = (revealShift ? 0.3 : 0) + celticZoom;
 
+    // 选牌行进时，镜头先略后退、反向横移并轻轻侧倾，落定时压回原位。
+    const kinetic = mode === 'select' && !profile.reducedMotion ? (kineticRef?.current ?? 0) : 0;
+    const energy = Math.min(1, Math.abs(kinetic) / 5);
+
     const t = state.clock.elapsedTime;
     const px = pointer.x;
     const py = pointer.y;
     const parallax = mode === 'select' ? 0.36 : 0.2;
 
-    desired.x = shiftX + px * parallax + Math.sin(t * 0.21) * 0.045 * profile.ambientMotion;
-    desired.y = (mode === 'select' ? 0.16 : 0.5) + py * 0.14 + Math.sin(t * 0.17 + 1) * 0.025 * profile.ambientMotion;
-    desired.z = dist + extraDist + Math.sin(t * 0.14 + 0.6) * 0.07 * profile.ambientMotion;
-    desired.lookX = shiftX * 0.9 + px * 0.06;
+    desired.x = shiftX + px * parallax + Math.sin(t * 0.21) * 0.045 * profile.ambientMotion - kinetic * 0.055;
+    desired.y =
+      (mode === 'select' ? 0.16 : 0.5) +
+      py * 0.14 +
+      Math.sin(t * 0.17 + 1) * 0.025 * profile.ambientMotion -
+      energy * 0.22;
+    desired.z = dist + extraDist + Math.sin(t * 0.14 + 0.6) * 0.07 * profile.ambientMotion + energy * 1.15;
+    desired.lookX = shiftX * 0.9 + px * 0.06 - kinetic * 0.02;
     desired.lookY = (mode === 'select' ? 0.06 : 0.22) + py * 0.035;
 
-    const lambda = 2.4 / profile.durationScale;
+    const lambda = (2.4 + energy * 3.4) / profile.durationScale;
     camera.position.x = THREE.MathUtils.damp(camera.position.x, desired.x, lambda, dt);
     camera.position.y = THREE.MathUtils.damp(camera.position.y, desired.y, lambda, dt);
     camera.position.z = THREE.MathUtils.damp(camera.position.z, desired.z, lambda, dt);
@@ -55,6 +65,9 @@ export function CameraRig({ mode }: CameraRigProps) {
     lookRef.current.x = THREE.MathUtils.damp(lookRef.current.x, desired.lookX, 2.8, dt);
     lookRef.current.y = THREE.MathUtils.damp(lookRef.current.y, desired.lookY, 2.8, dt);
     camera.lookAt(lookRef.current.x, lookRef.current.y, 0);
+    if (mode === 'select' && Math.abs(kinetic) > 0.001) {
+      camera.rotateZ(THREE.MathUtils.clamp(-kinetic * 0.006, -0.05, 0.05));
+    }
   });
 
   return null;

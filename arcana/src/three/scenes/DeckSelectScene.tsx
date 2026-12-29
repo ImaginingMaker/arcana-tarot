@@ -15,7 +15,7 @@ import { CameraRig } from '../CameraRig';
 import { clamp } from '../../lib/math';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useRenderProfile } from '../RenderProfileContext';
-import { carouselOffset, stepCarouselPosition } from '../carouselMotion';
+import { carouselOffset, clampIndex, stepCarouselSpring } from '../carouselMotion';
 
 interface CoverAssets {
   textures: Record<string, THREE.Texture>;
@@ -68,6 +68,8 @@ function ShowcaseCard({ deck, texture, offsetRef, entering, onFocus, onActivate 
   const profile = useRenderProfile();
   const isMobile = useMediaQuery('(max-width: 720px)');
   const hoveredRef = useRef(false);
+  const previousOffsetRef = useRef(offsetRef.current);
+  const travelRef = useRef(0);
 
   const aspect = useMemo(() => {
     const img = texture.image as { width?: number; height?: number } | undefined;
@@ -102,16 +104,24 @@ function ShowcaseCard({ deck, texture, offsetRef, entering, onFocus, onActivate 
     const dt = Math.min(delta, 0.05);
     const offset = offsetRef.current;
     const distance = Math.abs(offset);
-    const focus = Math.max(0, 1 - distance) ** 1.4;
+    const focus = Math.max(0, 1 - distance) ** 1.5;
     const t = state.clock.elapsedTime * profile.ambientMotion;
 
-    // 连续插值所有视觉参数，切换时不再交换槽位或突然卸载光圈。
+    // 每张牌感知整排移动的速度：行进中后仰、上浮、泛光，落定后沉稳回正。
+    const rawVelocity = clamp((offset - previousOffsetRef.current) / Math.max(dt, 1 / 240), -9, 9);
+    previousOffsetRef.current = offset;
+    travelRef.current = THREE.MathUtils.damp(travelRef.current, rawVelocity, 10, dt);
+    const travel = travelRef.current;
+    const energy = clamp(Math.abs(travel) / 5, 0, 1);
+    const swing = clamp(travel, -5.5, 5.5);
+
     const targetX = offset * 2.22;
-    let targetY = 0.16 + focus * 0.38 - distance * 0.14;
-    let targetZ = 0.35 + focus * 0.9 - distance * 0.72;
+    let targetY = 0.16 + focus * 0.38 - distance * 0.14 + energy * 0.16;
+    let targetZ = 0.35 + focus * 0.9 - distance * 0.72 + energy * 0.42;
     let targetRotY = -offset * 0.34;
-    const targetRotZ = offset * 0.03;
-    let targetScale = 0.9 + focus * 0.32 - distance * 0.045;
+    const targetRotX = clamp(-swing * 0.045, -0.3, 0.3);
+    const targetRotZ = offset * 0.03 - swing * 0.008;
+    let targetScale = 0.9 + focus * 0.32 - distance * 0.045 + energy * 0.05;
 
     targetY += Math.sin(t * 0.9) * 0.045 * focus;
     targetRotY += Math.sin(t * 0.45) * 0.035 * focus;
@@ -128,9 +138,9 @@ function ShowcaseCard({ deck, texture, offsetRef, entering, onFocus, onActivate 
       targetY *= 1 - e * 0.5;
     }
 
-    const lambda = (entering ? 10 : 16) / profile.durationScale;
+    const lambda = (entering ? 10 : 15) / profile.durationScale;
     scratch.pos.set(targetX, targetY, targetZ);
-    scratch.rot.set(0, targetRotY, targetRotZ);
+    scratch.rot.set(targetRotX, targetRotY, targetRotZ);
     group.position.x = THREE.MathUtils.damp(group.position.x, scratch.pos.x, lambda, dt);
     group.position.y = THREE.MathUtils.damp(group.position.y, scratch.pos.y, lambda, dt);
     group.position.z = THREE.MathUtils.damp(group.position.z, scratch.pos.z, lambda, dt);
@@ -145,11 +155,11 @@ function ShowcaseCard({ deck, texture, offsetRef, entering, onFocus, onActivate 
     material.opacity = THREE.MathUtils.damp(material.opacity, opacity, 8, dt);
     scratch.color.setScalar(0.4 + focus * 0.6);
     material.color.lerp(scratch.color, 1 - Math.exp(-dt * 4.5));
-    const glowTarget = focus * (hoveredRef.current ? 0.26 : 0.13) + 0.02 * (1 - focus);
+    const glowTarget = focus * (hoveredRef.current ? 0.26 : 0.13) + 0.02 * (1 - focus) + energy * focus * 0.2;
     material.emissiveIntensity = THREE.MathUtils.damp(material.emissiveIntensity, glowTarget, 5, dt);
     if (glowRef.current) {
       const glowMaterial = glowRef.current.material as THREE.MeshBasicMaterial;
-      glowMaterial.opacity = THREE.MathUtils.damp(glowMaterial.opacity, focus * 0.85, 7, dt);
+      glowMaterial.opacity = THREE.MathUtils.damp(glowMaterial.opacity, focus * (0.85 + energy * 0.35), 7, dt);
     }
   });
 
@@ -226,11 +236,11 @@ export function DeckSelectScene({ onCoversReady, onCoversError, coverReloadToken
     0,
     DECKS.findIndex((deck) => deck.id === activeDeckId),
   );
-  const focusRef = useRef(activeIndex - Math.floor(DECKS.length / 2));
+  const springRef = useRef({ position: activeIndex, velocity: 0 });
+  const kineticRef = useRef(0);
   const offsetsRef = useRef(
-    DECKS.map((deck, index) => ({
-      id: deck.id,
-      offset: { current: carouselOffset(index, focusRef.current, DECKS.length) },
+    DECKS.map((_deck, index) => ({
+      offset: { current: carouselOffset(index, activeIndex, DECKS.length) },
     })),
   );
 
@@ -241,15 +251,20 @@ export function DeckSelectScene({ onCoversReady, onCoversError, coverReloadToken
 
   useEffect(() => {
     if (!enteringDeck) return;
-    const timeout = window.setTimeout(() => enterDeck(activeDeckId), 850 * profile.durationScale);
+    const timeout = window.setTimeout(() => enterDeck(activeDeckId), 900 * profile.durationScale);
     return () => window.clearTimeout(timeout);
   }, [enteringDeck, activeDeckId, enterDeck, profile.durationScale]);
 
   useFrame((_state, delta) => {
-    const dt = profile.reducedMotion ? 0.1 : delta;
-    focusRef.current = stepCarouselPosition(focusRef.current, activeIndex, DECKS.length, dt);
+    const target = clampIndex(activeIndex, DECKS.length);
+    if (profile.reducedMotion) {
+      springRef.current = { position: target, velocity: 0 };
+    } else {
+      springRef.current = stepCarouselSpring(springRef.current, target, DECKS.length, delta);
+    }
+    kineticRef.current = springRef.current.velocity;
     for (let index = 0; index < offsetsRef.current.length; index += 1) {
-      offsetsRef.current[index].offset.current = carouselOffset(index, focusRef.current, DECKS.length);
+      offsetsRef.current[index].offset.current = carouselOffset(index, springRef.current.position, DECKS.length);
     }
   });
 
@@ -274,7 +289,7 @@ export function DeckSelectScene({ onCoversReady, onCoversError, coverReloadToken
           />
         );
       })}
-      <CameraRig mode="select" />
+      <CameraRig mode="select" kineticRef={kineticRef} />
     </>
   );
 }

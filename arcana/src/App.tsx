@@ -63,14 +63,14 @@ export default function App() {
       0,
       DECKS.findIndex((item) => item.id === activeDeckId),
     );
-    setActiveDeck(DECKS[(index - 1 + DECKS.length) % DECKS.length].id);
+    if (index > 0) setActiveDeck(DECKS[index - 1].id);
   }, [activeDeckId, setActiveDeck]);
   const nextDeck = useCallback(() => {
     const index = Math.max(
       0,
       DECKS.findIndex((item) => item.id === activeDeckId),
     );
-    setActiveDeck(DECKS[(index + 1) % DECKS.length].id);
+    if (index < DECKS.length - 1) setActiveDeck(DECKS[index + 1].id);
   }, [activeDeckId, setActiveDeck]);
   useDeckSwipe(
     phase === 'deck-select' && !enteringDeck && sceneReady && startupAssets.status === 'ready',
@@ -102,9 +102,9 @@ export default function App() {
         DECKS.findIndex((item) => item.id === activeDeckId),
       );
       if (event.key === 'ArrowLeft') {
-        setActiveDeck(DECKS[(index - 1 + DECKS.length) % DECKS.length].id);
+        if (index > 0) setActiveDeck(DECKS[index - 1].id);
       } else if (event.key === 'ArrowRight') {
-        setActiveDeck(DECKS[(index + 1) % DECKS.length].id);
+        if (index < DECKS.length - 1) setActiveDeck(DECKS[index + 1].id);
       } else if (event.key === 'Enter') {
         requestEnterDeck(activeDeckId);
       }

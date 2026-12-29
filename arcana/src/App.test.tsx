@@ -37,6 +37,11 @@ describe('App', () => {
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
     await waitFor(() => expect(useReadingStore.getState().activeDeckId).toBe('rider-waite'));
 
+    // 首张向左不再循环到末张。
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(useReadingStore.getState().activeDeckId).toBe('rider-waite');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('莱德-韦特塔罗');
+
     fireEvent.keyDown(window, { key: 'Enter' });
     expect(useReadingStore.getState().enteringDeck).toBe(true);
     expect(screen.getByRole('button', { name: /正在步入/ })).toBeTruthy();

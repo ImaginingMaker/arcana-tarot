@@ -38,6 +38,48 @@
   animation: fadeUp 0.55s var(--ease-out) both;
 }
 
+.deck-info--next {
+  animation: deckInfoNext 0.72s cubic-bezier(0.62, 0.02, 0.24, 1) both;
+}
+
+.deck-info--prev {
+  animation: deckInfoPrev 0.72s cubic-bezier(0.62, 0.02, 0.24, 1) both;
+}
+
+@keyframes deckInfoNext {
+  0% {
+    opacity: 0;
+    transform: translateX(38px) scale(0.988);
+    filter: blur(5px);
+  }
+  55% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes deckInfoPrev {
+  0% {
+    opacity: 0;
+    transform: translateX(-38px) scale(0.988);
+    filter: blur(5px);
+  }
+  55% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    filter: blur(0);
+  }
+}
+
 .deck-info__meta {
   margin: 0;
   font-family: var(--font-display);
