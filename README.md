@@ -3,6 +3,10 @@
 一个以 React + Three.js（React Three Fiber）构建的 3D 古籍塔罗占卜体验。  
 从五套公有领域的权威历史牌组中选择一套，写下问题，经历星盘洗牌、扇面抽牌，获得中文牌阵解读。
 
+**在线体验**：https://arcana-tarot-neon.vercel.app
+
+**源码仓库**：https://github.com/ImaginingMaker/arcana-tarot
+
 ## 功能亮点
 
 - **五套历史牌组**：莱德-韦特-史密斯（1909）、马赛塔罗、维维尔塔罗（约 1650）、索拉布斯卡（1491）、维斯康提-斯福尔扎（约 1450–1470，存世 73 张）。
