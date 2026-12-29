@@ -7,12 +7,10 @@ function ThrowingScene(): never {
 }
 
 describe('SceneFallback', () => {
-  it('报告不可用状态并允许关闭提示继续使用静态模式', () => {
+  it('挂载提示本身不产生降级副作用，并允许关闭继续使用静态模式', () => {
     const onRetry = vi.fn();
     const onBack = vi.fn();
-    const onUnavailable = vi.fn();
-    render(<SceneFallback onRetry={onRetry} onBack={onBack} onUnavailable={onUnavailable} />);
-    expect(onUnavailable).toHaveBeenCalledTimes(1);
+    render(<SceneFallback onRetry={onRetry} onBack={onBack} />);
     fireEvent.click(screen.getByRole('button', { name: '继续静态抽牌' }));
     expect(screen.queryByRole('alert')).toBeNull();
   });

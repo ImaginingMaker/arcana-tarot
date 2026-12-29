@@ -90,9 +90,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [phase, activeDeckId, enteringDeck, setActiveDeck, requestEnterDeck]);
 
-  const sceneFallback = (
-    <SceneFallback onRetry={retryScene} onBack={backToDecks} onUnavailable={markSceneUnavailable} />
-  );
+  const sceneFallback = <SceneFallback onRetry={retryScene} onBack={backToDecks} />;
 
   return (
     <main className="app" data-phase={phase}>

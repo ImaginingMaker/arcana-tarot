@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { SPREADS } from '../../data/spreads';
 import { REVEAL_DELAY_MS } from '../../config';
 import { useReadingStore } from '../../store/useReadingStore';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import type { DeckDefinition } from '../../types/tarot';
 
 export function DrawOverlay({ deck, staticDeck = false }: { deck: DeckDefinition; staticDeck?: boolean }) {
@@ -10,6 +11,7 @@ export function DrawOverlay({ deck, staticDeck = false }: { deck: DeckDefinition
   const drawRandom = useReadingStore((state) => state.drawRandom);
   const drawCard = useReadingStore((state) => state.drawCard);
   const reveal = useReadingStore((state) => state.reveal);
+  const touchMode = useMediaQuery('(pointer: coarse)');
   const spread = SPREADS[spreadId];
   const complete = drawn.length >= spread.slots.length;
 
@@ -67,7 +69,7 @@ export function DrawOverlay({ deck, staticDeck = false }: { deck: DeckDefinition
           <p className="draw__done">星辰落定 · 正在展开解读…</p>
         ) : (
           <>
-            <p className="hint">悬停以抬牌 · 点击牌背抽取</p>
+            <p className="hint">{touchMode || staticDeck ? '轻触牌背 · 凭直觉抽取' : '悬停以抬牌 · 点击牌背抽取'}</p>
             <button type="button" className="btn btn--ghost btn--sm" onClick={drawRandom}>
               随机代抽一张
             </button>

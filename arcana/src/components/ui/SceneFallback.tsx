@@ -1,16 +1,14 @@
-import { Component, useEffect, useState } from 'react';
+import { Component, useState } from 'react';
 import type { ReactNode } from 'react';
 import { BrandMark } from './Ornaments';
 
 interface SceneFallbackProps {
   onRetry: () => void;
   onBack: () => void;
-  onUnavailable?: () => void;
 }
 
-export function SceneFallback({ onRetry, onBack, onUnavailable }: SceneFallbackProps) {
+export function SceneFallback({ onRetry, onBack }: SceneFallbackProps) {
   const [dismissed, setDismissed] = useState(false);
-  useEffect(() => onUnavailable?.(), [onUnavailable]);
   if (dismissed) return null;
 
   return (

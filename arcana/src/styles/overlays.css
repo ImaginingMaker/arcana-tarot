@@ -1198,6 +1198,35 @@
 }
 
 @media (max-width: 720px) {
+  .topbar {
+    padding-top: calc(18px + env(safe-area-inset-top));
+  }
+
+  .deck-select__heading {
+    top: calc(74px + env(safe-area-inset-top));
+  }
+
+  .deck-select__bottom {
+    bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+
+  .question {
+    padding-top: calc(82px + env(safe-area-inset-top));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .reveal {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .draw {
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+
+  .shuffle__bottom {
+    bottom: calc(40px + env(safe-area-inset-bottom));
+  }
+
   .reveal__panel {
     padding-top: 9px;
   }
