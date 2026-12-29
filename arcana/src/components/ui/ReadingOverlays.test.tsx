@@ -115,7 +115,13 @@ describe('DrawOverlay', () => {
 });
 
 describe('LoadingCurtain', () => {
-  const base: DeckAssetState = { status: 'loading', textures: null, progress: 0.42 };
+  const base: DeckAssetState = {
+    status: 'loading',
+    textures: null,
+    progress: 0.42,
+    failedCards: [],
+    ensureCards: () => undefined,
+  };
 
   it('shows progress while textures are waking up', () => {
     const { container } = render(<LoadingCurtain deck={deck} assets={base} />);
@@ -129,13 +135,13 @@ describe('LoadingCurtain', () => {
 
   it('fades out once ready and reports errors', () => {
     const { container, rerender } = render(
-      <LoadingCurtain deck={deck} assets={{ status: 'ready', textures: null, progress: 1 }} />,
+      <LoadingCurtain deck={deck} assets={{ ...base, status: 'ready', progress: 1 }} />,
     );
     expect(container.querySelector('.curtain')?.className).toContain('is-hidden');
     expect(screen.getByText(/100% · 78 张古牌正在归位/)).toBeTruthy();
 
     const retry = vi.fn();
-    rerender(<LoadingCurtain deck={deck} assets={{ status: 'error', textures: null, progress: 0, retry }} />);
+    rerender(<LoadingCurtain deck={deck} assets={{ ...base, status: 'error', progress: 0, retry }} />);
     expect(container.querySelector('.curtain')?.className).not.toContain('is-hidden');
     expect(screen.getByText('牌面加载失败，请检查网络后重试')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '重新加载牌面' }));

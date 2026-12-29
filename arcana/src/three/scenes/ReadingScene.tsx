@@ -127,8 +127,7 @@ export function ReadingScene({ deck, textures }: ReadingSceneProps) {
       <DustField count={150} area={[12, 8, 6]} center={[0, 0.4, 1]} size={0.03} opacity={0.32} speed={0.6} />
       {showCards &&
         deck.cards.map((card, index) => {
-          const front = textures.fronts[card.id];
-          if (!front) return null;
+          const front = textures.fronts[card.id] ?? null;
           return (
             <CardMesh
               key={card.id}

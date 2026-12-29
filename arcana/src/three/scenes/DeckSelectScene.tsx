@@ -26,6 +26,7 @@ interface CoverAssets {
 function useCoverTextures(reloadToken = 0): CoverAssets {
   const [assets, setAssets] = useState<CoverAssets>({ textures: {}, ready: false, error: false });
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 重试时重新获取失败资源。
   useEffect(() => {
     let cancelled = false;
     setAssets({ textures: {}, ready: false, error: false });
@@ -47,7 +48,6 @@ function useCoverTextures(reloadToken = 0): CoverAssets {
       cancelled = true;
       for (const { request } of requests) request.release();
     };
-    // biome-ignore lint/correctness/useExhaustiveDependencies: 重试时重新获取失败资源。
   }, [reloadToken]);
 
   return assets;
@@ -102,7 +102,7 @@ function ShowcaseCard({ deck, texture, offsetRef, entering, onFocus, onActivate 
     const dt = Math.min(delta, 0.05);
     const offset = offsetRef.current;
     const distance = Math.abs(offset);
-    const focus = Math.pow(Math.max(0, 1 - distance), 1.4);
+    const focus = Math.max(0, 1 - distance) ** 1.4;
     const t = state.clock.elapsedTime * profile.ambientMotion;
 
     // 连续插值所有视觉参数，切换时不再交换槽位或突然卸载光圈。

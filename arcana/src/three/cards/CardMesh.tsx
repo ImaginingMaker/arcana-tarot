@@ -12,7 +12,7 @@ import { clamp, easeInOutCubic, lerp, shortestAngleDelta } from '../../lib/math'
 
 interface CardMeshProps {
   card: TarotCard;
-  frontTexture: THREE.Texture;
+  frontTexture: THREE.Texture | null;
   backTexture: THREE.Texture;
   index: number;
   total: number;
@@ -53,12 +53,19 @@ export function CardMesh({ card, frontTexture, backTexture, index, total, intera
   const afterglowRef = useRef(0);
   const positionScratch = useMemo(() => new THREE.Vector3(), []);
   const rotationScratch = useMemo(() => new THREE.Euler(), []);
+  const initialTransform = useMemo(
+    () => ({
+      position: [0, 0.1, 0.35] as [number, number, number],
+      rotation: [0, Math.PI, 0] as [number, number, number],
+    }),
+    [],
+  );
 
   const aspect = useMemo(() => {
-    const img = frontTexture.image as { width?: number; height?: number } | undefined;
+    const img = (frontTexture ?? backTexture).image as { width?: number; height?: number } | undefined;
     if (img?.width && img?.height) return img.width / img.height;
     return 1 / 1.75;
-  }, [frontTexture]);
+  }, [frontTexture, backTexture]);
   const width = CARD_HEIGHT * aspect;
   const faceGeo = useMemo(() => getFaceGeometry(width), [width]);
   const coreGeo = useMemo(() => getCoreGeometry(width), [width]);
@@ -66,13 +73,13 @@ export function CardMesh({ card, frontTexture, backTexture, index, total, intera
   const frontMat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        map: frontTexture,
+        map: frontTexture ?? backTexture,
         roughness: 0.58,
         metalness: 0.04,
         emissive: GOLD_EMISSIVE,
         emissiveIntensity: 0,
       }),
-    [frontTexture],
+    [frontTexture, backTexture],
   );
   const backMat = useMemo(
     () =>
@@ -296,8 +303,8 @@ export function CardMesh({ card, frontTexture, backTexture, index, total, intera
   });
 
   return (
-    <group ref={outerRef} position={[0, 0.1, 0.35]}>
-      <group ref={innerRef} rotation={[0, Math.PI, 0]}>
+    <group ref={outerRef} position={initialTransform.position}>
+      <group ref={innerRef} rotation={initialTransform.rotation}>
         <mesh geometry={coreGeo} material={CARD_EDGE_MATERIAL} />
         <mesh geometry={faceGeo} material={frontMat} position-z={CARD_THICKNESS / 2 + 0.001} />
         <mesh geometry={faceGeo} material={backMat} position-z={-(CARD_THICKNESS / 2 + 0.001)} rotation-y={Math.PI} />

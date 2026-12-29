@@ -1,11 +1,20 @@
+import { useEffect } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetReadingStore } from './test/helpers';
 import { useReadingStore } from './store/useReadingStore';
 import App from './App';
 
-vi.mock('./three/TarotCanvas', () => ({
-  TarotCanvas: () => null,
+vi.mock('./three/TarotCanvas', () => {
+  function MockTarotCanvas({ onCoversReady }: { onCoversReady?: () => void }) {
+    useEffect(() => onCoversReady?.(), [onCoversReady]);
+    return null;
+  }
+  return { TarotCanvas: MockTarotCanvas };
+});
+
+vi.mock('./hooks/useStartupAssets', () => ({
+  useStartupAssets: () => ({ status: 'ready', loaded: 6, total: 6, retry: vi.fn(), fail: vi.fn() }),
 }));
 
 vi.mock('./hooks/useDeckAssets', () => ({
@@ -17,6 +26,7 @@ beforeEach(resetReadingStore);
 describe('App', () => {
   it('renders the selector and handles keyboard navigation', async () => {
     render(<App />);
+    await waitFor(() => expect(screen.getByTestId('startup-gate').className).toContain('is-hidden'));
     expect(screen.getByText('择一卷古牌')).toBeTruthy();
     expect(screen.getByText('ARCANA')).toBeTruthy();
 

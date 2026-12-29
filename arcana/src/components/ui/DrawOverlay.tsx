@@ -56,7 +56,7 @@ export function DrawOverlay({ deck, staticDeck = false }: { deck: DeckDefinition
                   aria-label={`选择第 ${deck.cards.indexOf(card) + 1} 张牌背`}
                   onClick={() => drawCard(card.id)}
                 >
-                  <img src={deck.back ?? deck.cover} alt="牌背" loading="lazy" />
+                  <img src={deck.back ?? deck.cover} alt="牌背" loading="lazy" decoding="async" />
                 </button>
               );
             })}

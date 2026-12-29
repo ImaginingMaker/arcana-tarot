@@ -1137,6 +1137,45 @@
   transform: rotate(180deg);
 }
 
+.card-face-image {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: min(74vw, 240px);
+  min-height: 110px;
+}
+
+.card-face-image img {
+  opacity: 0;
+  transition: opacity 0.32s ease;
+}
+
+.card-face-image.is-loaded img {
+  opacity: 1;
+}
+
+.card-face-image__loading,
+.card-face-image__error {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 18px;
+  background: rgba(9, 6, 4, 0.86);
+  color: var(--gold-300);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+.card-face-image__error p {
+  margin: 0;
+}
+
 .card-focus__caption {
   display: flex;
   align-items: baseline;
@@ -1360,6 +1399,7 @@
     border-color 0.16s ease;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: 独立静态网格图片不受卡片大图加载状态定位影响。 */
 .static-deck__card img {
   display: block;
   width: 100%;
@@ -1379,6 +1419,102 @@
   bottom: auto;
   left: auto;
   flex-direction: row;
+}
+
+/* First-visit resource gate */
+.startup-curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background: radial-gradient(ellipse at 50% 42%, rgba(39, 28, 16, 0.92) 0%, rgba(8, 6, 5, 0.985) 60%, #040302 100%);
+  transition:
+    opacity 0.8s var(--ease-out),
+    visibility 0.8s ease;
+}
+
+.startup-curtain.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.startup-curtain__inner {
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+  animation: fadeUp 0.6s var(--ease-out) both;
+}
+
+.startup-curtain__inner h1 {
+  margin: 3px 0 0;
+  font-size: clamp(28px, 5vw, 40px);
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  color: var(--gold-200);
+}
+
+.startup-curtain__subtitle {
+  margin: 0;
+  color: var(--parchment-dim);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+
+.startup-curtain__progress {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.startup-curtain__progress progress {
+  display: block;
+  width: 100%;
+  height: 3px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 99px;
+  appearance: none;
+  background: rgba(201, 163, 92, 0.14);
+  color: var(--gold-300);
+}
+
+.startup-curtain__progress progress::-webkit-progress-bar {
+  background: rgba(201, 163, 92, 0.14);
+}
+
+.startup-curtain__progress progress::-webkit-progress-value {
+  background: linear-gradient(90deg, var(--gold-600), var(--gold-200));
+  transition: width 0.32s ease;
+}
+
+.startup-curtain__progress progress::-moz-progress-bar {
+  background: linear-gradient(90deg, var(--gold-600), var(--gold-200));
+}
+
+.startup-curtain__numbers {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  color: var(--gold-400);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+
+.startup-curtain__hint,
+.startup-curtain__error {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.9;
+}
+
+.startup-curtain__error {
+  color: var(--parchment-dim);
 }
 
 /* biome-ignore-start lint/complexity/noImportantStyles: 系统减少动态偏好必须覆盖组件自身的动画优先级。 */

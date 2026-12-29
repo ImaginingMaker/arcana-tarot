@@ -3,8 +3,67 @@ import { getCardMeaning } from '../../data/decks';
 import { SPREADS } from '../../data/spreads';
 import { useMediaQuery, matchesMedia } from '../../hooks/useMediaQuery';
 import { useReadingStore } from '../../store/useReadingStore';
-import type { DeckDefinition } from '../../types/tarot';
+import type { DeckDefinition, TarotCard } from '../../types/tarot';
 import { CornerMarks } from './Ornaments';
+
+interface LazyCardImageProps {
+  card: TarotCard;
+  reversed: boolean;
+  failed: boolean;
+  onRetry?: () => void;
+}
+
+function LazyCardImage({ card, reversed, failed, onRetry }: LazyCardImageProps) {
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState(failed);
+  const [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
+
+  return (
+    <div className={`card-face-image ${loaded ? 'is-loaded' : ''}`}>
+      {!loaded && !(error && !retrying) ? <span className="card-face-image__loading">正在解封牌面…</span> : null}
+      {error && !retrying ? (
+        <div className="card-face-image__error" role="alert">
+          <p>这张牌面暂时未能解码。</p>
+          {onRetry ? (
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={() => {
+                setLoaded(false);
+                setError(false);
+                setRetrying(true);
+                setAttempt((value) => value + 1);
+                onRetry();
+              }}
+            >
+              重试这张牌面
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      <img
+        key={`${card.id}-${attempt}`}
+        src={card.image}
+        alt={`${card.name}${reversed ? ' · 逆位' : ' · 正位'}`}
+        className={reversed ? 'is-reversed' : ''}
+        loading="lazy"
+        decoding="async"
+        fetchPriority="high"
+        onLoad={() => {
+          setLoaded(true);
+          setRetrying(false);
+          setError(false);
+        }}
+        onError={() => {
+          setError(true);
+          setRetrying(false);
+          setLoaded(false);
+        }}
+      />
+    </div>
+  );
+}
 
 function disclaimerFor(deck: DeckDefinition): string | null {
   if (deck.id === 'rider-waite') return null;
@@ -14,7 +73,13 @@ function disclaimerFor(deck: DeckDefinition): string | null {
   return '※ 本古牌组牌义按对应原型参照韦特体系，仅供自省与娱乐。';
 }
 
-export function RevealOverlay({ deck }: { deck: DeckDefinition }) {
+interface RevealOverlayProps {
+  deck: DeckDefinition;
+  failedCards?: string[];
+  onRetryCard?: (cardId: string) => void;
+}
+
+export function RevealOverlay({ deck, failedCards = [], onRetryCard }: RevealOverlayProps) {
   const drawn = useReadingStore((state) => state.drawn);
   const spreadId = useReadingStore((state) => state.spreadId);
   const question = useReadingStore((state) => state.question);
@@ -148,10 +213,12 @@ export function RevealOverlay({ deck }: { deck: DeckDefinition }) {
             onClick={() => setFocusedCardId(null)}
           />
           <div className="card-focus__content">
-            <img
-              src={focusedCard.image}
-              alt={`${focusedCard.name}${focusedDrawn?.reversed ? ' · 逆位' : ' · 正位'}`}
-              className={focusedDrawn?.reversed ? 'is-reversed' : ''}
+            <LazyCardImage
+              key={focusedCard.id}
+              card={focusedCard}
+              reversed={Boolean(focusedDrawn?.reversed)}
+              failed={failedCards.includes(focusedCard.id)}
+              onRetry={onRetryCard ? () => onRetryCard(focusedCard.id) : undefined}
             />
             <div className="card-focus__caption">
               <strong>{focusedCard.name}</strong>

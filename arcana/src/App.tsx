@@ -5,6 +5,8 @@ import { useDeckAssets } from './hooks/useDeckAssets';
 import { SceneErrorBoundary, SceneFallback } from './components/ui/SceneFallback';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { SHUFFLE_DURATION } from './config';
+import { useStartupAssets } from './hooks/useStartupAssets';
+import { StartupGate } from './components/ui/StartupGate';
 
 const TarotCanvas = lazy(() => import('./three/TarotCanvas').then((module) => ({ default: module.TarotCanvas })));
 import { BrandMark } from './components/ui/Ornaments';
@@ -21,8 +23,12 @@ export default function App() {
   const phase = useReadingStore((state) => state.phase);
   const deckId = useReadingStore((state) => state.deckId);
   const activeDeckId = useReadingStore((state) => state.activeDeckId);
+  const drawn = useReadingStore((state) => state.drawn);
   const [sceneUnavailable, setSceneUnavailable] = useState(false);
   const [sceneAttempt, setSceneAttempt] = useState(0);
+  const [sceneReady, setSceneReady] = useState(false);
+  const [coverReloadToken, setCoverReloadToken] = useState(0);
+  const startupAssets = useStartupAssets();
   const enteringDeck = useReadingStore((state) => state.enteringDeck);
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const setActiveDeck = useReadingStore((state) => state.setActiveDeck);
@@ -31,14 +37,27 @@ export default function App() {
   const enterDeck = useReadingStore((state) => state.enterDeck);
   const finishShuffle = useReadingStore((state) => state.finishShuffle);
 
-  const markSceneUnavailable = useCallback(() => setSceneUnavailable(true), []);
+  const markSceneUnavailable = useCallback(() => {
+    setSceneUnavailable(true);
+    setSceneReady(true);
+  }, []);
+  const markSceneReady = useCallback(() => setSceneReady(true), []);
   const retryScene = useCallback(() => {
     setSceneUnavailable(false);
+    setSceneReady(false);
     setSceneAttempt((value) => value + 1);
   }, []);
+  const retryStartupAssets = useCallback(() => {
+    setSceneReady(false);
+    setCoverReloadToken((value) => value + 1);
+    startupAssets.retry();
+  }, [startupAssets.retry]);
 
   const deck = useMemo(() => (deckId ? getDeck(deckId) : null), [deckId]);
-  const assets = useDeckAssets(deck);
+  const assets = useDeckAssets(
+    deck,
+    drawn.map((item) => item.cardId),
+  );
   const previousDeck = useCallback(() => {
     const index = Math.max(
       0,
@@ -53,7 +72,11 @@ export default function App() {
     );
     setActiveDeck(DECKS[(index + 1) % DECKS.length].id);
   }, [activeDeckId, setActiveDeck]);
-  useDeckSwipe(phase === 'deck-select' && !enteringDeck, previousDeck, nextDeck);
+  useDeckSwipe(
+    phase === 'deck-select' && !enteringDeck && sceneReady && startupAssets.status === 'ready',
+    previousDeck,
+    nextDeck,
+  );
 
   useEffect(() => {
     if (!sceneUnavailable || phase !== 'deck-select' || !enteringDeck) return;
@@ -69,7 +92,7 @@ export default function App() {
   }, [sceneUnavailable, phase, reducedMotion, finishShuffle]);
 
   useEffect(() => {
-    if (phase !== 'deck-select') return;
+    if (phase !== 'deck-select' || !sceneReady || startupAssets.status !== 'ready') return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (enteringDeck) return;
       const target = event.target as HTMLElement | null;
@@ -88,12 +111,13 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [phase, activeDeckId, enteringDeck, setActiveDeck, requestEnterDeck]);
+  }, [phase, activeDeckId, enteringDeck, setActiveDeck, requestEnterDeck, sceneReady, startupAssets.status]);
 
   const sceneFallback = <SceneFallback onRetry={retryScene} onBack={backToDecks} />;
+  const startupReady = sceneReady && startupAssets.status === 'ready';
 
   return (
-    <main className="app" data-phase={phase}>
+    <main className="app" data-phase={phase} aria-busy={!startupReady}>
       <SceneErrorBoundary key={sceneAttempt} onError={markSceneUnavailable} onRetry={retryScene} onBack={backToDecks}>
         <Suspense
           fallback={
@@ -102,7 +126,14 @@ export default function App() {
             </div>
           }
         >
-          <TarotCanvas deck={deck} textures={assets.textures} fallback={sceneFallback} />
+          <TarotCanvas
+            deck={deck}
+            textures={assets.textures}
+            fallback={sceneFallback}
+            onCoversReady={markSceneReady}
+            onCoversError={startupAssets.fail}
+            coverReloadToken={coverReloadToken}
+          />
         </Suspense>
       </SceneErrorBoundary>
       <div className="backdrop-vignette" aria-hidden="true" />
@@ -133,9 +164,20 @@ export default function App() {
       {phase === 'question' && deck && <QuestionOverlay deck={deck} />}
       {phase === 'shuffle' && deck && <ShuffleOverlay deck={deck} />}
       {phase === 'draw' && deck && <DrawOverlay deck={deck} staticDeck={sceneUnavailable} />}
-      {phase === 'reveal' && deck && <RevealOverlay deck={deck} />}
+      {phase === 'reveal' && deck && (
+        <RevealOverlay
+          deck={deck}
+          failedCards={assets.failedCards}
+          onRetryCard={(cardId) => assets.ensureCards([cardId])}
+        />
+      )}
 
       {deck && <LoadingCurtain deck={deck} assets={assets} />}
+      <StartupGate
+        assets={startupAssets}
+        ready={startupAssets.status === 'ready' && sceneReady}
+        onRetry={retryStartupAssets}
+      />
       <TransitionVeil phase={phase} />
     </main>
   );

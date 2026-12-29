@@ -86,6 +86,7 @@ export interface DeckTextures {
 export function acquireDeckTextures(
   deck: DeckDefinition,
   onProgress?: (loaded: number, total: number) => void,
+  cardIds?: readonly string[],
 ): TextureRequest<DeckTextures> {
   if (!deck.back) {
     return {
@@ -94,7 +95,9 @@ export function acquireDeckTextures(
     };
   }
 
-  const requests = [deck.back, ...deck.cards.map((card) => card.image)].map(acquireTexture);
+  const selectedIds = cardIds ? new Set(cardIds) : null;
+  const selectedCards = selectedIds ? deck.cards.filter((card) => selectedIds.has(card.id)) : deck.cards;
+  const requests = [deck.back, ...selectedCards.map((card) => card.image)].map(acquireTexture);
   let done = 0;
   let released = false;
   const textures = requests.map((request) =>
@@ -111,7 +114,7 @@ export function acquireDeckTextures(
     ready: Promise.all(textures).then(([back, ...fronts]) => {
       if (!back) throw new Error(`Deck ${deck.id} is missing a back texture`);
       const frontsMap: Record<string, THREE.Texture> = {};
-      deck.cards.forEach((card, index) => {
+      selectedCards.forEach((card, index) => {
         frontsMap[card.id] = fronts[index];
       });
       return { fronts: frontsMap, back };
@@ -122,4 +125,12 @@ export function acquireDeckTextures(
       for (const request of requests) request.release();
     },
   };
+}
+
+/** 牌阵只需要先共享一张牌背，正面内容在真正抽中后再逐个获取。 */
+export function acquireDeckShellTextures(
+  deck: DeckDefinition,
+  onProgress?: (loaded: number, total: number) => void,
+): TextureRequest<DeckTextures> {
+  return acquireDeckTextures(deck, onProgress, []);
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeckDefinition } from '../types/tarot';
-import { acquireDeckTextures, acquireTexture, configureTextureQuality } from './textures';
+import { acquireDeckShellTextures, acquireDeckTextures, acquireTexture, configureTextureQuality } from './textures';
 
 interface LoadCall {
   url: string;
@@ -141,6 +141,18 @@ describe('纹理资源生命周期', () => {
     observed.release();
     expect(disposeA).toHaveBeenCalledTimes(1);
     expect(disposeBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('牌背阶段只请求一张共享纹理，不提前加载正面', async () => {
+    const deck = makeDeck(true);
+    const request = acquireDeckShellTextures(deck);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('/test/back.png');
+    calls[0].onLoad?.(new THREE.Texture());
+    const textures = await request.ready;
+    expect(textures.fronts).toEqual({});
+    expect(textures.back).toBeInstanceOf(THREE.Texture);
+    request.release();
   });
 
   it('缺牌背时直接宣告不可加载', async () => {
