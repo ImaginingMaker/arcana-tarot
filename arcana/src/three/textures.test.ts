@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeckDefinition } from '../types/tarot';
+import { rememberCoverImage } from '../hooks/startupImageCache';
 import { acquireDeckShellTextures, acquireDeckTextures, acquireTexture, configureTextureQuality } from './textures';
 
 interface LoadCall {
@@ -40,6 +41,19 @@ describe('纹理资源生命周期', () => {
       calls.push({ url, onLoad, onError });
       return new THREE.Texture();
     } as unknown as THREE.TextureLoader['load']);
+  });
+
+  it('已解码封面直接复用，不再发起图片请求', async () => {
+    const url = '/decks/rider-waite/cover.webp';
+    const image = document.createElement('img');
+    rememberCoverImage(url, image);
+    const request = acquireTexture(url);
+    const texture = await request.ready;
+    expect(texture.image).toBe(image);
+    expect(texture.colorSpace).toBe(THREE.SRGBColorSpace);
+    expect(texture.version).toBeGreaterThan(0);
+    expect(calls).toHaveLength(0);
+    request.release();
   });
 
   it('同一 URL 共用一个加载，并设置纹理参数', async () => {

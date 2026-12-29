@@ -118,24 +118,26 @@ export default function App() {
 
   return (
     <main className="app" data-phase={phase} aria-busy={!startupReady}>
-      <SceneErrorBoundary key={sceneAttempt} onError={markSceneUnavailable} onRetry={retryScene} onBack={backToDecks}>
-        <Suspense
-          fallback={
-            <div className="scene-loading" role="status">
-              正在展开星盘
-            </div>
-          }
-        >
-          <TarotCanvas
-            deck={deck}
-            textures={assets.textures}
-            fallback={sceneFallback}
-            onCoversReady={markSceneReady}
-            onCoversError={startupAssets.fail}
-            coverReloadToken={coverReloadToken}
-          />
-        </Suspense>
-      </SceneErrorBoundary>
+      {startupAssets.status === 'ready' ? (
+        <SceneErrorBoundary key={sceneAttempt} onError={markSceneUnavailable} onRetry={retryScene} onBack={backToDecks}>
+          <Suspense
+            fallback={
+              <div className="scene-loading" role="status">
+                正在展开星盘
+              </div>
+            }
+          >
+            <TarotCanvas
+              deck={deck}
+              textures={assets.textures}
+              fallback={sceneFallback}
+              onCoversReady={markSceneReady}
+              onCoversError={startupAssets.fail}
+              coverReloadToken={coverReloadToken}
+            />
+          </Suspense>
+        </SceneErrorBoundary>
+      ) : null}
       <div className="backdrop-vignette" aria-hidden="true" />
       <div className="backdrop-grain" aria-hidden="true" />
 

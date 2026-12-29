@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getPreloadedCover } from '../hooks/startupImageCache';
 import type { DeckDefinition } from '../types/tarot';
 
 export interface TextureRequest<T> {
@@ -33,30 +34,35 @@ export function acquireTexture(url: string): TextureRequest<THREE.Texture> {
       promise: Promise.resolve(new THREE.Texture()),
     };
     created.promise = new Promise<THREE.Texture>((resolve, reject) => {
-      loader.load(
-        url,
-        (texture) => {
-          if (created.released) {
-            texture.dispose();
-            resolve(texture);
-            return;
-          }
-          texture.colorSpace = THREE.SRGBColorSpace;
-          texture.anisotropy = anisotropy;
-          texture.generateMipmaps = true;
-          texture.minFilter = THREE.LinearMipmapLinearFilter;
-          texture.magFilter = THREE.LinearFilter;
-          created.texture = texture;
+      const complete = (texture: THREE.Texture) => {
+        if (created.released) {
+          texture.dispose();
           resolve(texture);
-        },
-        undefined,
-        (event) => {
-          // 加载失败不缓存 rejected promise，允许后续重试。
-          if (entries.get(url) === created) entries.delete(url);
-          created.texture = null;
-          reject(new Error(`Failed to load texture: ${url}`, { cause: event }));
-        },
-      );
+          return;
+        }
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = anisotropy;
+        texture.generateMipmaps = true;
+        texture.minFilter = THREE.LinearMipmapLinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+        created.texture = texture;
+        resolve(texture);
+      };
+      const preloaded = getPreloadedCover(url);
+      if (preloaded) {
+        queueMicrotask(() => {
+          const texture = new THREE.Texture(preloaded);
+          texture.needsUpdate = true;
+          complete(texture);
+        });
+        return;
+      }
+      loader.load(url, complete, undefined, (event) => {
+        // 加载失败不缓存 rejected promise，允许后续重试。
+        if (entries.get(url) === created) entries.delete(url);
+        created.texture = null;
+        reject(new Error(`Failed to load texture: ${url}`, { cause: event }));
+      });
     });
     entry = created;
     entries.set(url, entry);

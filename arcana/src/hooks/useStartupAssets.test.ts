@@ -8,6 +8,8 @@ const requestedUrls: string[] = [];
 
 class FakeImage {
   decoding = 'async';
+  naturalWidth = 900;
+  naturalHeight = 1575;
   onload: (() => void) | null = null;
   onerror: (() => void) | null = null;
 
@@ -62,6 +64,28 @@ describe('useStartupAssets', () => {
     expect(result.current.total).toBe(DECKS.length + 1);
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current.loaded).toBe(result.current.total);
+  });
+
+  it('某张封面失败后，迟到的成功结果不会清除错误', async () => {
+    vi.stubGlobal('Image', FakeImage);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let releaseSecond!: () => void;
+    const second = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+    decodeImplementations = [
+      () => Promise.reject(new Error('broken cover')),
+      () => second,
+      ...DECKS.slice(2).map(() => () => Promise.resolve()),
+    ];
+    const { result } = renderHook(() => useStartupAssets());
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    await act(async () => {
+      releaseSecond();
+      await Promise.resolve();
+    });
+    expect(result.current.status).toBe('error');
+    expect(result.current.loaded).toBeLessThan(result.current.total);
   });
 
   it('允许真实解码失败后重试', async () => {
