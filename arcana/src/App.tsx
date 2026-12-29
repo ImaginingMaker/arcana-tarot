@@ -1,0 +1,83 @@
+import { useEffect, useMemo } from 'react';
+import { DECKS, getDeck } from './data/decks';
+import { useReadingStore } from './store/useReadingStore';
+import { useDeckAssets } from './hooks/useDeckAssets';
+import { TarotCanvas } from './three/TarotCanvas';
+import { BrandMark } from './components/ui/Ornaments';
+import { DeckSelectOverlay } from './components/ui/DeckSelectOverlay';
+import { QuestionOverlay } from './components/ui/QuestionOverlay';
+import { ShuffleOverlay } from './components/ui/ShuffleOverlay';
+import { DrawOverlay } from './components/ui/DrawOverlay';
+import { RevealOverlay } from './components/ui/RevealOverlay';
+import { LoadingCurtain } from './components/ui/LoadingCurtain';
+import { TransitionVeil } from './components/ui/TransitionVeil';
+
+export default function App() {
+  const phase = useReadingStore((state) => state.phase);
+  const deckId = useReadingStore((state) => state.deckId);
+  const activeDeckId = useReadingStore((state) => state.activeDeckId);
+  const enteringDeck = useReadingStore((state) => state.enteringDeck);
+  const setActiveDeck = useReadingStore((state) => state.setActiveDeck);
+  const requestEnterDeck = useReadingStore((state) => state.requestEnterDeck);
+  const backToDecks = useReadingStore((state) => state.backToDecks);
+
+  const deck = useMemo(() => (deckId ? getDeck(deckId) : null), [deckId]);
+  const assets = useDeckAssets(deck);
+
+  useEffect(() => {
+    if (phase !== 'deck-select') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (enteringDeck) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      const index = Math.max(0, DECKS.findIndex((item) => item.id === activeDeckId));
+      if (event.key === 'ArrowLeft') {
+        setActiveDeck(DECKS[(index - 1 + DECKS.length) % DECKS.length].id);
+      } else if (event.key === 'ArrowRight') {
+        setActiveDeck(DECKS[(index + 1) % DECKS.length].id);
+      } else if (event.key === 'Enter') {
+        requestEnterDeck(activeDeckId);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [phase, activeDeckId, enteringDeck, setActiveDeck, requestEnterDeck]);
+
+  return (
+    <div className="app" data-phase={phase}>
+      <TarotCanvas deck={deck} textures={assets.textures} />
+      <div className="backdrop-vignette" aria-hidden="true" />
+      <div className="backdrop-grain" aria-hidden="true" />
+
+      <header className="topbar">
+        <div className="brand">
+          <BrandMark className="brand__mark" />
+          <div className="brand__text">
+            <span className="brand__name">ARCANA</span>
+            <span className="brand__sub">古籍塔罗</span>
+          </div>
+        </div>
+        {phase === 'deck-select' ? (
+          <span className="topbar__note">MMXXVI · PUBLIC DOMAIN ARCHIVE</span>
+        ) : deck ? (
+          <div className="topbar__deck">
+            <span className="topbar__deck-name">{deck.name}</span>
+            <span className="topbar__deck-era">{deck.era}</span>
+            <button type="button" className="btn btn--text btn--sm" onClick={backToDecks}>
+              更换牌组
+            </button>
+          </div>
+        ) : null}
+      </header>
+
+      {phase === 'deck-select' && <DeckSelectOverlay />}
+      {phase === 'question' && deck && <QuestionOverlay deck={deck} />}
+      {phase === 'shuffle' && deck && <ShuffleOverlay deck={deck} />}
+      {phase === 'draw' && deck && <DrawOverlay deck={deck} />}
+      {phase === 'reveal' && deck && <RevealOverlay deck={deck} />}
+
+      {deck && <LoadingCurtain deck={deck} assets={assets} />}
+      <TransitionVeil phase={phase} />
+    </div>
+  );
+}

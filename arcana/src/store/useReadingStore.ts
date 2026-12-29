@@ -1,0 +1,150 @@
+import { create } from 'zustand';
+import { DEFAULT_DECK_ID, getDeck } from '../data/decks';
+import { DEFAULT_SPREAD_ID, SPREADS } from '../data/spreads';
+import type { SpreadId } from '../data/spreads';
+import type { DrawnCard, Phase } from '../types/reading';
+import { REVERSED_CHANCE } from '../config';
+import { randomInt, shuffleArray } from '../lib/random';
+
+interface ReadingStore {
+  phase: Phase;
+  /** Deck highlighted in the selector. */
+  activeDeckId: string;
+  /** True while the push-in "enter deck" animation plays on the selector. */
+  enteringDeck: boolean;
+  /** Deck currently being read; null on the selector screen. */
+  deckId: string | null;
+  spreadId: SpreadId;
+  question: string;
+  /** Shuffled order of card ids for the active reading. */
+  deckOrder: string[];
+  /** Cards drawn so far, in draw order. */
+  drawn: DrawnCard[];
+  setActiveDeck: (deckId: string) => void;
+  requestEnterDeck: (deckId: string) => void;
+  enterDeck: (deckId: string) => void;
+  setSpread: (spreadId: SpreadId) => void;
+  setQuestion: (question: string) => void;
+  beginShuffle: () => void;
+  finishShuffle: () => void;
+  drawCard: (cardId: string) => void;
+  drawRandom: () => void;
+  reveal: () => void;
+  redraw: () => void;
+  askAgain: () => void;
+  backToDecks: () => void;
+}
+
+export const useReadingStore = create<ReadingStore>((set, get) => ({
+  phase: 'deck-select',
+  activeDeckId: DEFAULT_DECK_ID,
+  enteringDeck: false,
+  deckId: null,
+  spreadId: DEFAULT_SPREAD_ID,
+  question: '',
+  deckOrder: [],
+  drawn: [],
+
+  setActiveDeck: (deckId) => {
+    const { enteringDeck, phase } = get();
+    if (enteringDeck || phase !== 'deck-select') return;
+    set({ activeDeckId: deckId });
+  },
+
+  requestEnterDeck: (deckId) => {
+    const { enteringDeck, phase } = get();
+    if (enteringDeck || phase !== 'deck-select') return;
+    set({ activeDeckId: deckId, enteringDeck: true });
+  },
+
+  enterDeck: (deckId) => {
+    getDeck(deckId);
+    set({
+      phase: 'question',
+      activeDeckId: deckId,
+      enteringDeck: false,
+      deckId,
+      spreadId: DEFAULT_SPREAD_ID,
+      question: '',
+      deckOrder: [],
+      drawn: [],
+    });
+  },
+
+  setSpread: (spreadId) => {
+    if (get().phase !== 'question') return;
+    set({ spreadId });
+  },
+
+  setQuestion: (question) => {
+    if (get().phase !== 'question') return;
+    set({ question });
+  },
+
+  beginShuffle: () => {
+    const { deckId, phase } = get();
+    if (!deckId) return;
+    if (phase !== 'question' && phase !== 'reveal') return;
+    const deck = getDeck(deckId);
+    const order = shuffleArray(deck.cards.map((card) => card.id));
+    set({ phase: 'shuffle', deckOrder: order, drawn: [] });
+  },
+
+  finishShuffle: () => {
+    if (get().phase !== 'shuffle') return;
+    set({ phase: 'draw' });
+  },
+
+  drawCard: (cardId) => {
+    const state = get();
+    if (state.phase !== 'draw' || !state.deckId) return;
+    const spread = SPREADS[state.spreadId];
+    if (state.drawn.length >= spread.slots.length) return;
+    if (!state.deckOrder.includes(cardId)) return;
+    if (state.drawn.some((item) => item.cardId === cardId)) return;
+    const reversed = randomInt(1000) < REVERSED_CHANCE * 1000;
+    set({ drawn: [...state.drawn, { cardId, reversed }] });
+  },
+
+  drawRandom: () => {
+    const state = get();
+    if (state.phase !== 'draw') return;
+    const spread = SPREADS[state.spreadId];
+    if (state.drawn.length >= spread.slots.length) return;
+    const drawnIds = new Set(state.drawn.map((item) => item.cardId));
+    const remaining = state.deckOrder.filter((id) => !drawnIds.has(id));
+    if (!remaining.length) return;
+    get().drawCard(remaining[randomInt(remaining.length)]);
+  },
+
+  reveal: () => {
+    const state = get();
+    if (state.phase !== 'draw') return;
+    const spread = SPREADS[state.spreadId];
+    if (state.drawn.length < spread.slots.length) return;
+    set({ phase: 'reveal' });
+  },
+
+  redraw: () => {
+    const { deckId, phase } = get();
+    if (!deckId || phase !== 'reveal') return;
+    const deck = getDeck(deckId);
+    set({ phase: 'shuffle', deckOrder: shuffleArray(deck.cards.map((card) => card.id)), drawn: [] });
+  },
+
+  askAgain: () => {
+    if (!get().deckId) return;
+    set({ phase: 'question', deckOrder: [], drawn: [] });
+  },
+
+  backToDecks: () => {
+    set({
+      phase: 'deck-select',
+      enteringDeck: false,
+      deckId: null,
+      deckOrder: [],
+      drawn: [],
+      question: '',
+    });
+  },
+}));

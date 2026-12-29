@@ -1,0 +1,12 @@
+# 第三方调研仓库
+引用/
+
+# 运行依赖与构建产物
+node_modules/
+dist/
+dist-ssr/
+coverage/
+
+# 本地文件
+.DS_Store
+*.local

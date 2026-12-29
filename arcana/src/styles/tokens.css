@@ -1,0 +1,27 @@
+:root {
+  color-scheme: dark;
+
+  --ink-1000: #050403;
+  --ink-950: #080605;
+  --ink-900: #0d0906;
+  --ink-800: #14100b;
+  --ink-700: #1e1710;
+
+  --gold-700: #7c5d2e;
+  --gold-600: #a8834a;
+  --gold-500: #c9a35c;
+  --gold-400: #dcb877;
+  --gold-300: #f0d59a;
+  --gold-200: #f8e7c1;
+
+  --parchment: #efe2c6;
+  --parchment-dim: #cdbf9f;
+  --muted: #9c8b70;
+  --oxblood: #3a1512;
+
+  --font-display: 'Cinzel', 'Baskerville', 'Times New Roman', 'Songti SC', 'STSong', 'Noto Serif SC', serif;
+  --font-serif: 'Cormorant Garamond', 'Baskerville', 'Times New Roman', 'Songti SC', 'STSong', 'Noto Serif SC', serif;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --shadow-deep: 0 30px 80px rgba(0, 0, 0, 0.68);
+}

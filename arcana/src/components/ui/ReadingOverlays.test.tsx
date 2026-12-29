@@ -1,0 +1,166 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { REVEAL_DELAY_MS, SHUFFLE_DURATION } from '../../config';
+import { getDeck } from '../../data/decks';
+import { useReadingStore } from '../../store/useReadingStore';
+import { resetReadingStore, seedReadingState } from '../../test/helpers';
+import type { DeckAssetState } from '../../hooks/useDeckAssets';
+import { DrawOverlay } from './DrawOverlay';
+import { LoadingCurtain } from './LoadingCurtain';
+import { BrandMark, CornerMarks } from './Ornaments';
+import { ShuffleOverlay } from './ShuffleOverlay';
+import { TransitionVeil } from './TransitionVeil';
+
+const deck = getDeck('rider-waite');
+const allCardIds = deck.cards.map((card) => card.id);
+
+beforeEach(resetReadingStore);
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('ShuffleOverlay', () => {
+  it('shows the ritual caption, echoed question and skip action', () => {
+    seedReadingState({
+      phase: 'shuffle',
+      deckId: deck.id,
+      spreadId: 'three',
+      question: '前路如何？',
+      deckOrder: allCardIds,
+    });
+    render(<ShuffleOverlay deck={deck} />);
+    expect(screen.getByText('洗牌 · 凝神')).toBeTruthy();
+    expect(screen.getByText('「前路如何？」')).toBeTruthy();
+    expect(screen.getByText(/莱德-韦特塔罗 · 时间之流/)).toBeTruthy();
+
+    const progress = document.querySelector('.shuffle__bar span') as HTMLElement;
+    expect(progress).toBeTruthy();
+    expect(progress.style.animationDuration).toBe(`${SHUFFLE_DURATION}s`);
+
+    fireEvent.click(screen.getByRole('button', { name: /跳过仪式/ }));
+    expect(useReadingStore.getState().phase).toBe('draw');
+  });
+
+  it('omits the question quote when no question was asked', () => {
+    seedReadingState({ phase: 'shuffle', deckId: deck.id, spreadId: 'single', deckOrder: allCardIds });
+    render(<ShuffleOverlay deck={deck} />);
+    expect(screen.getByText('洗牌 · 凝神')).toBeTruthy();
+    expect(screen.getByText(/单张指引/)).toBeTruthy();
+    expect(screen.queryByText(/「/)).toBeNull();
+  });
+});
+
+describe('DrawOverlay', () => {
+  it('walks through the pips as cards are drawn', () => {
+    seedReadingState({ phase: 'draw', deckId: deck.id, spreadId: 'three', deckOrder: allCardIds });
+    const { container } = render(<DrawOverlay deck={deck} />);
+    expect(screen.getByText('凭直觉 · 抽取 3 张牌')).toBeTruthy();
+    expect(screen.getByText(/莱德-韦特塔罗 · 时间之流/)).toBeTruthy();
+    const pips = () => Array.from(container.querySelectorAll('.draw-pip'));
+    expect(pips()).toHaveLength(3);
+    expect(pips()[0].className).toContain('is-current');
+    expect(pips().map((pip) => pip.textContent)).toEqual([
+      '01过去',
+      '02现在',
+      '03未来',
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: '随机代抽一张' }));
+    expect(useReadingStore.getState().drawn).toHaveLength(1);
+    expect(pips()[0].className).toContain('is-filled');
+    expect(pips()[1].className).toContain('is-current');
+    expect(screen.getByText('凭直觉 · 抽取 3 张牌')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '随机代抽一张' }));
+    expect(pips()[1].className).toContain('is-filled');
+    expect(pips()[2].className).toContain('is-current');
+  });
+
+  it('marks the spread complete and auto-reveals after the delay', () => {
+    vi.useFakeTimers();
+    seedReadingState({ phase: 'draw', deckId: deck.id, spreadId: 'three', deckOrder: allCardIds });
+    render(<DrawOverlay deck={deck} />);
+    const button = screen.getByRole('button', { name: '随机代抽一张' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(useReadingStore.getState().drawn).toHaveLength(3);
+    expect(screen.getByText('牌阵已成')).toBeTruthy();
+    expect(screen.getByText(/正在展开解读/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '随机代抽一张' })).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(REVEAL_DELAY_MS - 10);
+    });
+    expect(useReadingStore.getState().phase).toBe('draw');
+    act(() => {
+      vi.advanceTimersByTime(20);
+    });
+    expect(useReadingStore.getState().phase).toBe('reveal');
+  });
+
+  it('supports the single-card spread', () => {
+    seedReadingState({ phase: 'draw', deckId: deck.id, spreadId: 'single', deckOrder: allCardIds });
+    const { container } = render(<DrawOverlay deck={deck} />);
+    expect(screen.getByText('凭直觉 · 抽取 1 张牌')).toBeTruthy();
+    expect(container.querySelectorAll('.draw-pip')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: '随机代抽一张' }));
+    expect(screen.getByText('牌阵已成')).toBeTruthy();
+  });
+});
+
+describe('LoadingCurtain', () => {
+  const base: DeckAssetState = { status: 'loading', textures: null, progress: 0.42 };
+
+  it('shows progress while textures are waking up', () => {
+    const { container } = render(<LoadingCurtain deck={deck} assets={base} />);
+    expect(screen.getByText('正在唤醒牌组')).toBeTruthy();
+    expect(screen.getByText('莱德-韦特塔罗')).toBeTruthy();
+    expect(screen.getByText(/42% · 78 张古牌正在归位/)).toBeTruthy();
+    expect(container.querySelector('.curtain')?.className).not.toContain('is-hidden');
+    const bar = container.querySelector('.curtain__bar span') as HTMLElement;
+    expect(bar.style.width).toBe('42%');
+  });
+
+  it('fades out once ready and reports errors', () => {
+    const { container, rerender } = render(
+      <LoadingCurtain deck={deck} assets={{ status: 'ready', textures: null, progress: 1 }} />,
+    );
+    expect(container.querySelector('.curtain')?.className).toContain('is-hidden');
+    expect(screen.getByText(/100% · 78 张古牌正在归位/)).toBeTruthy();
+
+    rerender(<LoadingCurtain deck={deck} assets={{ status: 'error', textures: null, progress: 0 }} />);
+    expect(container.querySelector('.curtain')?.className).not.toContain('is-hidden');
+    expect(screen.getByText('牌面加载失败，请刷新后重试')).toBeTruthy();
+  });
+});
+
+describe('TransitionVeil', () => {
+  it('plays a veil only when crossing between selector and reading', () => {
+    const { container, rerender } = render(<TransitionVeil phase="deck-select" />);
+    expect(container.querySelector('.transition-veil')).toBeNull();
+
+    rerender(<TransitionVeil phase="question" />);
+    expect(container.querySelectorAll('.transition-veil')).toHaveLength(1);
+
+    rerender(<TransitionVeil phase="shuffle" />);
+    expect(container.querySelectorAll('.transition-veil')).toHaveLength(1);
+
+    rerender(<TransitionVeil phase="deck-select" />);
+    expect(container.querySelectorAll('.transition-veil')).toHaveLength(1);
+  });
+});
+
+describe('Ornaments', () => {
+  it('renders the brand sigil and four corner marks', () => {
+    const { container } = render(
+      <>
+        <BrandMark className="brand-mark" />
+        <CornerMarks />
+      </>,
+    );
+    expect(container.querySelector('svg.brand-mark')).toBeTruthy();
+    expect(container.querySelectorAll('.corner')).toHaveLength(4);
+    expect(container.querySelectorAll('.corner--tl, .corner--tr, .corner--bl, .corner--br')).toHaveLength(4);
+  });
+});
