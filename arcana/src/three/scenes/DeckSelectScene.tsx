@@ -6,7 +6,7 @@ import type { DeckDefinition } from '../../types/tarot';
 import { useReadingStore } from '../../store/useReadingStore';
 import { CARD_HEIGHT, CARD_THICKNESS } from '../../config';
 import { CARD_EDGE_MATERIAL, getCoreGeometry, getFaceGeometry } from '../cardGeometry';
-import { loadTexture } from '../textures';
+import { acquireTexture } from '../textures';
 import { getGlowTexture } from '../proceduralTextures';
 import { Astrolabe } from '../environment/Astrolabe';
 import { DustField } from '../environment/DustField';
@@ -18,13 +18,15 @@ function useCoverTextures() {
   const [textures, setTextures] = useState<Record<string, THREE.Texture>>({});
   useEffect(() => {
     let cancelled = false;
-    Promise.all(DECKS.map(async (deck) => [deck.id, await loadTexture(deck.cover)] as const))
-      .then((entries) => {
-        if (!cancelled) setTextures(Object.fromEntries(entries));
+    const requests = DECKS.map((deck) => ({ deck, request: acquireTexture(deck.cover) }));
+    Promise.all(requests.map(async ({ deck, request }) => [deck.id, await request.ready] as const))
+      .then((loaded) => {
+        if (!cancelled) setTextures(Object.fromEntries(loaded));
       })
       .catch((error: unknown) => console.error(error));
     return () => {
       cancelled = true;
+      for (const { request } of requests) request.release();
     };
   }, []);
   return textures;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { DeckDefinition } from '../types/tarot';
-import { disposeDeckTextures, loadDeckTextures } from '../three/textures';
+import { acquireDeckTextures } from '../three/textures';
 import type { DeckTextures } from '../three/textures';
 
 export interface DeckAssetState {
@@ -26,11 +26,12 @@ export function useDeckAssets(deck: DeckDefinition | null): DeckAssetState {
     let cancelled = false;
     setState({ status: 'loading', textures: null, progress: 0 });
 
-    loadDeckTextures(deck, (loaded, total) => {
+    const request = acquireDeckTextures(deck, (loaded, total) => {
       if (cancelled) return;
       const progress = total > 0 ? loaded / total : 0;
       setState((prev) => (prev.status === 'loading' ? { ...prev, progress } : prev));
-    })
+    });
+    request.ready
       .then((textures) => {
         if (!cancelled) setState({ status: 'ready', textures, progress: 1 });
       })
@@ -41,7 +42,7 @@ export function useDeckAssets(deck: DeckDefinition | null): DeckAssetState {
 
     return () => {
       cancelled = true;
-      disposeDeckTextures(deck);
+      request.release();
     };
   }, [deck]);
 

@@ -1,126 +1,153 @@
 import * as THREE from 'three';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeckDefinition } from '../types/tarot';
-import { configureTextureQuality, disposeDeckTextures, loadDeckTextures, loadTexture } from './textures';
+import { acquireDeckTextures, acquireTexture, configureTextureQuality } from './textures';
 
-let loadCalls: string[] = [];
+interface LoadCall {
+  url: string;
+  onLoad?: (texture: THREE.Texture) => void;
+  onError?: (error: unknown) => void;
+}
 
-type LoadOnLoad = (texture: THREE.Texture) => void;
-
-function fakeRender(maxAnisotropy: number): THREE.WebGLRenderer {
-  return { capabilities: { getMaxAnisotropy: () => maxAnisotropy } } as unknown as THREE.WebGLRenderer;
+function fakeRenderer(maxAnisotropy: number): THREE.WebGLRenderer {
+  return { capabilities: { getMaxAnisotropy: () => maxAnisotropy } } as THREE.WebGLRenderer;
 }
 
 function makeDeck(withBack: boolean, extraCard?: string): DeckDefinition {
   return {
     id: 'test-deck',
-    cards: [{ id: 'a', image: '/test/a.png' }, { id: 'b', image: '/test/b.png' }, ...(extraCard ? [{ id: 'c', image: extraCard }] : [])],
+    cards: [
+      { id: 'a', image: '/test/a.png' },
+      { id: 'b', image: '/test/b.png' },
+      ...(extraCard ? [{ id: 'c', image: extraCard }] : []),
+    ],
     back: withBack ? '/test/back.png' : null,
-  } as unknown as DeckDefinition;
+  } as DeckDefinition;
 }
 
-function mockLoadSuccess(): void {
-  vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(function (
-    this: THREE.TextureLoader,
-    url: string,
-    onLoad?: LoadOnLoad,
-  ) {
-    loadCalls.push(url);
+describe('纹理资源生命周期', () => {
+  let calls: LoadCall[];
+
+  beforeEach(() => {
+    calls = [];
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(function (
+      this: THREE.TextureLoader,
+      url: string,
+      onLoad?: (texture: THREE.Texture) => void,
+      _onProgress?: unknown,
+      onError?: (error: unknown) => void,
+    ) {
+      calls.push({ url, onLoad, onError });
+      return new THREE.Texture();
+    } as unknown as THREE.TextureLoader['load']);
+  });
+
+  it('同一 URL 共用一个加载，并设置纹理参数', async () => {
+    configureTextureQuality(fakeRenderer(16));
+    const first = acquireTexture('/test/cache.png');
+    const second = acquireTexture('/test/cache.png');
+    expect(first.ready).toBe(second.ready);
+    expect(calls).toHaveLength(1);
+
     const texture = new THREE.Texture();
     texture.image = { width: 16, height: 16 };
-    queueMicrotask(() => onLoad?.(texture));
-    return texture;
-  } as unknown as THREE.TextureLoader['load']);
-}
-
-beforeEach(() => {
-  loadCalls = [];
-});
-
-describe('texture loading', () => {
-  it('loads once, configures colour space and filtering, and caches the promise', async () => {
-    mockLoadSuccess();
-    configureTextureQuality(fakeRender(16));
-    const first = loadTexture('/test/cache.png');
-    const second = loadTexture('/test/cache.png');
-    expect(first).toBe(second);
-    const texture = await first;
+    calls[0].onLoad?.(texture);
+    await expect(first.ready).resolves.toBe(texture);
     expect(texture.colorSpace).toBe(THREE.SRGBColorSpace);
     expect(texture.anisotropy).toBe(8);
     expect(texture.generateMipmaps).toBe(true);
     expect(texture.minFilter).toBe(THREE.LinearMipmapLinearFilter);
     expect(texture.magFilter).toBe(THREE.LinearFilter);
-    expect(loadCalls.filter((url) => url === '/test/cache.png')).toHaveLength(1);
 
-    const fake = makeDeck(false, '/test/cache.png');
-    disposeDeckTextures(fake);
-    await loadTexture('/test/cache.png');
-    expect(loadCalls.filter((url) => url === '/test/cache.png')).toHaveLength(2);
-    disposeDeckTextures(fake);
+    const dispose = vi.spyOn(texture, 'dispose');
+    first.release();
+    first.release();
+    expect(dispose).not.toHaveBeenCalled();
+    second.release();
+    expect(dispose).toHaveBeenCalledTimes(1);
   });
 
-  it('clamps anisotropy to the renderer capability', async () => {
-    mockLoadSuccess();
-    configureTextureQuality(fakeRender(2));
-    const texture = await loadTexture('/test/low-aniso.png');
+  it('限制各向异性采样不超过设备能力', async () => {
+    configureTextureQuality(fakeRenderer(2));
+    const request = acquireTexture('/test/aniso.png');
+    const texture = new THREE.Texture();
+    calls[0].onLoad?.(texture);
+    await request.ready;
     expect(texture.anisotropy).toBe(2);
-    disposeDeckTextures(makeDeck(false, '/test/low-aniso.png'));
+    request.release();
   });
 
-  it('loads every card plus back with progress and maps fronts by card id', async () => {
-    mockLoadSuccess();
+  it('最后一个引用释放后，后续请求会重新加载', async () => {
+    const first = acquireTexture('/test/reload.png');
+    const texture = new THREE.Texture();
+    calls[0].onLoad?.(texture);
+    await first.ready;
+    first.release();
+
+    const second = acquireTexture('/test/reload.png');
+    expect(calls).toHaveLength(2);
+    calls[1].onLoad?.(new THREE.Texture());
+    await second.ready;
+    second.release();
+  });
+
+  it('未完成加载可被释放，迟到的纹理立即销毁', async () => {
+    const request = acquireTexture('/test/pending.png');
+    const texture = new THREE.Texture();
+    const dispose = vi.spyOn(texture, 'dispose');
+    request.release();
+    calls[0].onLoad?.(texture);
+    await request.ready;
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(texture.colorSpace).not.toBe(THREE.SRGBColorSpace);
+  });
+
+  it('加载失败可重试', async () => {
+    const failed = acquireTexture('/test/fail.png');
+    const pending = expect(failed.ready).rejects.toThrow('Failed to load texture: /test/fail.png');
+    calls[0].onError?.(new Error('network down'));
+    await pending;
+    failed.release();
+
+    const retried = acquireTexture('/test/fail.png');
+    expect(calls).toHaveLength(2);
+    const texture = new THREE.Texture();
+    calls[1].onLoad?.(texture);
+    await expect(retried.ready).resolves.toBe(texture);
+    retried.release();
+  });
+
+  it('加载所有牌面与牌背并报告进度', async () => {
     const deck = makeDeck(true);
+    const request = acquireDeckTextures(deck);
     const progress: Array<[number, number]> = [];
-    const textures = await loadDeckTextures(deck, (loaded, total) => progress.push([loaded, total]));
-    expect(progress).toHaveLength(3);
-    expect(progress.every(([, total]) => total === 3)).toBe(true);
-    expect(progress[progress.length - 1][0]).toBe(3);
+    const observed = acquireDeckTextures(deck, (loaded, total) => progress.push([loaded, total]));
+    expect(calls).toHaveLength(3);
+    for (const call of calls) call.onLoad?.(new THREE.Texture());
+
+    const textures = await observed.ready;
     expect(Object.keys(textures.fronts)).toEqual(['a', 'b']);
-    expect(textures.fronts.a).toBeInstanceOf(THREE.Texture);
-    expect(textures.back).toBeInstanceOf(THREE.Texture);
+    expect(progress).toEqual([
+      [1, 3],
+      [2, 3],
+      [3, 3],
+    ]);
 
     const disposeA = vi.spyOn(textures.fronts.a, 'dispose');
     const disposeBack = vi.spyOn(textures.back, 'dispose');
-    disposeDeckTextures(deck);
+    request.release();
+    expect(disposeA).not.toHaveBeenCalled();
+    expect(disposeBack).not.toHaveBeenCalled();
+    observed.release();
     expect(disposeA).toHaveBeenCalledTimes(1);
     expect(disposeBack).toHaveBeenCalledTimes(1);
-
-    await loadTexture('/test/a.png');
-    expect(loadCalls.filter((url) => url === '/test/a.png')).toHaveLength(2);
-    disposeDeckTextures(deck);
   });
 
-  it('rejects when a deck has no back texture', async () => {
-    mockLoadSuccess();
+  it('缺牌背时直接宣告不可加载', async () => {
     const deck = makeDeck(false);
-    await expect(loadDeckTextures(deck)).rejects.toThrow(/missing a back texture/);
-    disposeDeckTextures(deck);
-  });
-
-  it('rejects failed loads, clears the pending cache and allows retry', async () => {
-    let attempts = 0;
-    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(function (
-      this: THREE.TextureLoader,
-      url: string,
-      onLoad?: LoadOnLoad,
-      _onProgress?: unknown,
-      onError?: (event: unknown) => void,
-    ) {
-      attempts += 1;
-      loadCalls.push(url);
-      if (attempts === 1) {
-        queueMicrotask(() => onError?.(new Error('network down')));
-        return new THREE.Texture();
-      }
-      const texture = new THREE.Texture();
-      queueMicrotask(() => onLoad?.(texture));
-      return texture;
-    } as unknown as THREE.TextureLoader['load']);
-
-    await expect(loadTexture('/test/fail.png')).rejects.toThrow('Failed to load texture: /test/fail.png');
-    const retried = await loadTexture('/test/fail.png');
-    expect(retried).toBeInstanceOf(THREE.Texture);
-    expect(attempts).toBe(2);
-    disposeDeckTextures(makeDeck(false, '/test/fail.png'));
+    const request = acquireDeckTextures(deck);
+    await expect(request.ready).rejects.toThrow(/missing a back texture/);
+    request.release();
+    expect(calls).toHaveLength(0);
   });
 });

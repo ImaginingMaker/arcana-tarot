@@ -1,41 +1,81 @@
 import * as THREE from 'three';
 import type { DeckDefinition } from '../types/tarot';
 
+export interface TextureRequest<T> {
+  ready: Promise<T>;
+  /** 幂等释放；所有引用释放后才会销毁纹理。 */
+  release: () => void;
+}
+
+interface TextureEntry {
+  promise: Promise<THREE.Texture>;
+  texture: THREE.Texture | null;
+  refs: number;
+  released: boolean;
+}
+
 const loader = new THREE.TextureLoader();
-const pending = new Map<string, Promise<THREE.Texture>>();
-const resolved = new Map<string, THREE.Texture>();
+const entries = new Map<string, TextureEntry>();
 let anisotropy = 4;
 
 export function configureTextureQuality(renderer: THREE.WebGLRenderer): void {
   anisotropy = Math.max(1, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
 }
 
-export function loadTexture(url: string): Promise<THREE.Texture> {
-  const cached = pending.get(url);
-  if (cached) return cached;
+/** 每个调用方持有独立引用，未完成的加载被释放后会立即丢弃新纹理。 */
+export function acquireTexture(url: string): TextureRequest<THREE.Texture> {
+  let entry = entries.get(url);
+  if (!entry) {
+    const created: TextureEntry = {
+      texture: null,
+      refs: 0,
+      released: false,
+      promise: Promise.resolve(new THREE.Texture()),
+    };
+    created.promise = new Promise<THREE.Texture>((resolve, reject) => {
+      loader.load(
+        url,
+        (texture) => {
+          if (created.released) {
+            texture.dispose();
+            resolve(texture);
+            return;
+          }
+          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.anisotropy = anisotropy;
+          texture.generateMipmaps = true;
+          texture.minFilter = THREE.LinearMipmapLinearFilter;
+          texture.magFilter = THREE.LinearFilter;
+          created.texture = texture;
+          resolve(texture);
+        },
+        undefined,
+        (event) => {
+          // 加载失败不缓存 rejected promise，允许后续重试。
+          if (entries.get(url) === created) entries.delete(url);
+          created.texture = null;
+          reject(new Error(`Failed to load texture: ${url}`, { cause: event }));
+        },
+      );
+    });
+    entry = created;
+    entries.set(url, entry);
+  }
 
-  const promise = new Promise<THREE.Texture>((resolve, reject) => {
-    loader.load(
-      url,
-      (texture) => {
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = anisotropy;
-        texture.generateMipmaps = true;
-        texture.minFilter = THREE.LinearMipmapLinearFilter;
-        texture.magFilter = THREE.LinearFilter;
-        resolved.set(url, texture);
-        resolve(texture);
-      },
-      undefined,
-      (event) => {
-        pending.delete(url);
-        reject(new Error(`Failed to load texture: ${url}`, { cause: event }));
-      },
-    );
-  });
-
-  pending.set(url, promise);
-  return promise;
+  const owner = entry;
+  owner.refs += 1;
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    owner.refs -= 1;
+    if (owner.refs > 0) return;
+    owner.released = true;
+    owner.texture?.dispose();
+    owner.texture = null;
+    if (entries.get(url) === owner) entries.delete(url);
+  };
+  return { ready: owner.promise, release };
 }
 
 export interface DeckTextures {
@@ -43,37 +83,43 @@ export interface DeckTextures {
   back: THREE.Texture;
 }
 
-export async function loadDeckTextures(
+export function acquireDeckTextures(
   deck: DeckDefinition,
   onProgress?: (loaded: number, total: number) => void,
-): Promise<DeckTextures> {
-  const urls = deck.cards.map((card) => card.image);
-  const total = urls.length + (deck.back ? 1 : 0);
-  let done = 0;
-  const tick = () => {
-    done += 1;
-    onProgress?.(done, total);
-  };
-
-  const backUrl = deck.back;
-  const backPromise = backUrl ? loadTexture(backUrl).then((t) => (tick(), t)) : Promise.resolve(null);
-  const frontPromises = urls.map((url) => loadTexture(url).then((t) => (tick(), t)));
-
-  const [back, fronts] = await Promise.all([backPromise, Promise.all(frontPromises)]);
-  if (!back) throw new Error(`Deck ${deck.id} is missing a back texture`);
-
-  const frontsMap: Record<string, THREE.Texture> = {};
-  deck.cards.forEach((card, index) => {
-    frontsMap[card.id] = fronts[index];
-  });
-  return { fronts: frontsMap, back };
-}
-
-export function disposeDeckTextures(deck: DeckDefinition): void {
-  const urls = [...deck.cards.map((card) => card.image), ...(deck.back ? [deck.back] : [])];
-  for (const url of urls) {
-    resolved.get(url)?.dispose();
-    resolved.delete(url);
-    pending.delete(url);
+): TextureRequest<DeckTextures> {
+  if (!deck.back) {
+    return {
+      ready: Promise.reject(new Error(`Deck ${deck.id} is missing a back texture`)),
+      release: () => undefined,
+    };
   }
+
+  const requests = [deck.back, ...deck.cards.map((card) => card.image)].map(acquireTexture);
+  let done = 0;
+  let released = false;
+  const textures = requests.map((request) =>
+    request.ready.then((texture) => {
+      if (!released) {
+        done += 1;
+        onProgress?.(done, requests.length);
+      }
+      return texture;
+    }),
+  );
+
+  return {
+    ready: Promise.all(textures).then(([back, ...fronts]) => {
+      if (!back) throw new Error(`Deck ${deck.id} is missing a back texture`);
+      const frontsMap: Record<string, THREE.Texture> = {};
+      deck.cards.forEach((card, index) => {
+        frontsMap[card.id] = fronts[index];
+      });
+      return { fronts: frontsMap, back };
+    }),
+    release: () => {
+      if (released) return;
+      released = true;
+      for (const request of requests) request.release();
+    },
+  };
 }
