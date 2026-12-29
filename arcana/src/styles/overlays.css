@@ -1064,3 +1064,181 @@
     letter-spacing: 0.12em;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* 可访问牌面与移动端解读抽屉                                           */
+/* ------------------------------------------------------------------ */
+.reading-entry__focus {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.reading-entry__focus:hover .reading-entry__name {
+  color: var(--gold-200);
+}
+
+.card-focus {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.card-focus__backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(4, 3, 2, 0.78);
+  backdrop-filter: blur(9px);
+  cursor: zoom-out;
+}
+
+.card-focus__content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+  animation: fadeUp 0.35s var(--ease-out) both;
+}
+
+.card-focus__content img {
+  width: auto;
+  max-width: min(86vw, 430px);
+  max-height: 68vh;
+  object-fit: contain;
+  border: 1px solid rgba(220, 184, 119, 0.6);
+  border-radius: 3px;
+  box-shadow: 0 0 40px rgba(220, 184, 119, 0.2), 0 25px 65px rgba(0, 0, 0, 0.65);
+}
+
+.card-focus__content img.is-reversed {
+  transform: rotate(180deg);
+}
+
+.card-focus__caption {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 20px;
+  letter-spacing: 0.08em;
+}
+
+.card-focus__caption span {
+  color: var(--parchment-dim);
+  font-size: 15px;
+  font-style: italic;
+}
+
+@media (max-width: 1024px) {
+  .nav-arrow {
+    width: 44px;
+    height: 44px;
+  }
+
+  .deck-dot::after {
+    content: '';
+    position: absolute;
+    inset: -12px;
+  }
+
+  .deck-dot {
+    position: relative;
+  }
+}
+
+.reveal__sheet-toggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 1px solid rgba(201, 163, 92, 0.22);
+  background: none;
+  color: var(--gold-300);
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+}
+
+.reveal__sheet-handle {
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  width: 42px;
+  height: 2px;
+  border-radius: 99px;
+  background: rgba(201, 163, 92, 0.35);
+  transform: translateX(-50%);
+}
+
+@media (max-width: 720px) {
+  .reveal__panel {
+    padding-top: 9px;
+  }
+
+  .reveal.is-collapsed {
+    padding-top: 90px;
+  }
+
+  .reveal.is-collapsed .reveal__title {
+    margin-top: 7px;
+    font-size: 20px;
+  }
+
+  .reveal.is-collapsed .reveal__header {
+    padding-bottom: 8px;
+  }
+
+  .reveal.is-collapsed .reveal__question,
+  .reveal.is-collapsed .reveal__disclaimer,
+  .reveal.is-collapsed .reveal__list {
+    display: none;
+  }
+
+  .reveal.is-expanded .reveal__panel {
+    max-height: 66vh;
+  }
+
+  .reveal__footer {
+    gap: 6px;
+  }
+
+  .reveal__footer .btn {
+    min-height: 44px;
+  }
+
+  .card-focus {
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .backdrop-grain {
+    animation: none !important;
+  }
+}

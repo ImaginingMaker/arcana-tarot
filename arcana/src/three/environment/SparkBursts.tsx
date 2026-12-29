@@ -5,6 +5,7 @@ import { SPREADS } from '../../data/spreads';
 import { useReadingStore } from '../../store/useReadingStore';
 import { clamp, easeOutQuint } from '../../lib/math';
 import { getDotTexture } from '../proceduralTextures';
+import { useRenderProfile } from '../RenderProfileContext';
 
 interface BurstData {
   id: number;
@@ -92,6 +93,7 @@ function Burst({ id, origin, onDone }: BurstData & { onDone: (id: number) => voi
 
 /** Golden sparks that burst from each card as it is drawn and flipped face-up. */
 export function SparkBursts() {
+  const profile = useRenderProfile();
   const drawn = useReadingStore((state) => state.drawn);
   const spreadId = useReadingStore((state) => state.spreadId);
   const phase = useReadingStore((state) => state.phase);
@@ -117,6 +119,8 @@ export function SparkBursts() {
       if (next.length) setBursts((prev) => [...prev, ...next]);
     }
   }, [drawn, phase, spreadId]);
+
+  if (profile.reducedMotion) return null;
 
   return (
     <>

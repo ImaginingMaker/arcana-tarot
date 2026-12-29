@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useReadingStore } from '../store/useReadingStore';
+import { useRenderProfile } from './RenderProfileContext';
 
 interface CameraRigProps {
   mode: 'select' | 'reading';
@@ -14,6 +15,7 @@ interface CameraRigProps {
 export function CameraRig({ mode }: CameraRigProps) {
   const { camera, size, pointer } = useThree();
   const phase = useReadingStore((state) => state.phase);
+  const profile = useRenderProfile();
   const spreadId = useReadingStore((state) => state.spreadId);
   const lookRef = useRef({ x: 0, y: 0.1 });
 
@@ -42,13 +44,14 @@ export function CameraRig({ mode }: CameraRigProps) {
     const py = pointer.y;
     const parallax = mode === 'select' ? 0.36 : 0.2;
 
-    desired.x = shiftX + px * parallax + Math.sin(t * 0.21) * 0.045;
-    desired.y = (mode === 'select' ? 0.16 : 0.5) + py * 0.14 + Math.sin(t * 0.17 + 1) * 0.025;
-    desired.z = dist + extraDist + Math.sin(t * 0.14 + 0.6) * 0.07;
+    desired.x = shiftX + px * parallax + Math.sin(t * 0.21) * 0.045 * profile.ambientMotion;
+    desired.y =
+      (mode === 'select' ? 0.16 : 0.5) + py * 0.14 + Math.sin(t * 0.17 + 1) * 0.025 * profile.ambientMotion;
+    desired.z = dist + extraDist + Math.sin(t * 0.14 + 0.6) * 0.07 * profile.ambientMotion;
     desired.lookX = shiftX * 0.9 + px * 0.06;
     desired.lookY = (mode === 'select' ? 0.06 : 0.22) + py * 0.035;
 
-    const lambda = 2.4;
+    const lambda = 2.4 / profile.durationScale;
     camera.position.x = THREE.MathUtils.damp(camera.position.x, desired.x, lambda, dt);
     camera.position.y = THREE.MathUtils.damp(camera.position.y, desired.y, lambda, dt);
     camera.position.z = THREE.MathUtils.damp(camera.position.z, desired.z, lambda, dt);

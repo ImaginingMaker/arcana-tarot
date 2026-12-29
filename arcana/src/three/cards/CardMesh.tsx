@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { TarotCard } from '../../types/tarot';
 import { CARD_HEIGHT, CARD_THICKNESS } from '../../config';
 import { useReadingMotion } from '../ReadingMotionContext';
+import { useRenderProfile } from '../RenderProfileContext';
 import { CARD_EDGE_MATERIAL, getCoreGeometry, getFaceGeometry } from '../cardGeometry';
 import { fanTransform, shuffleTransform, stackTransform } from '../formations';
 import { clamp, easeInOutCubic, lerp, shortestAngleDelta } from '../../lib/math';
@@ -41,6 +42,7 @@ const BACK_EMISSIVE = new THREE.Color('#edc377');
  */
 export function CardMesh({ card, frontTexture, backTexture, index, total, interactive, onPick }: CardMeshProps) {
   const motion = useReadingMotion();
+  const profile = useRenderProfile();
   const outerRef = useRef<THREE.Group>(null);
   const innerRef = useRef<THREE.Group>(null);
   const hoveredRef = useRef(false);
@@ -136,7 +138,7 @@ export function CardMesh({ card, frontTexture, backTexture, index, total, intera
 
     const dt = Math.min(delta, 0.05);
     const nowSec = performance.now() / 1000;
-    const elapsed = state.clock.elapsedTime;
+    const elapsed = state.clock.elapsedTime * profile.ambientMotion;
     const phase = motion.phase.current;
     const drawnTarget = motion.drawn.current.get(card.id) ?? null;
 
@@ -147,7 +149,7 @@ export function CardMesh({ card, frontTexture, backTexture, index, total, intera
       const baseRot = slot.rotation ?? [0, 0, 0];
       flightRef.current = {
         start: nowSec,
-        duration: 1.02 + (drawnTarget.order % 3) * 0.06,
+        duration: (1.02 + (drawnTarget.order % 3) * 0.06) * profile.durationScale,
         fromPos: outer.position.clone(),
         fromRot: outer.rotation.clone(),
         fromScale: outer.scale.x,
@@ -272,6 +274,7 @@ export function CardMesh({ card, frontTexture, backTexture, index, total, intera
         }
       }
 
+      lambda /= profile.durationScale;
       outer.position.x = THREE.MathUtils.damp(outer.position.x, positionScratch.x, lambda, dt);
       outer.position.y = THREE.MathUtils.damp(outer.position.y, positionScratch.y, lambda, dt);
       outer.position.z = THREE.MathUtils.damp(outer.position.z, positionScratch.z, lambda, dt);
@@ -288,8 +291,8 @@ export function CardMesh({ card, frontTexture, backTexture, index, total, intera
     afterglowRef.current *= Math.exp(-dt * 2.4);
     glowTarget = Math.max(glowTarget, afterglowRef.current * 0.75);
     glowRef.current = THREE.MathUtils.damp(glowRef.current, glowTarget, 8, dt);
-    frontMat.emissiveIntensity = glowRef.current;
-    backMat.emissiveIntensity = 0.02 + glowRef.current * 0.9;
+    frontMat.emissiveIntensity = glowRef.current * 0.55 * profile.ambientMotion;
+    backMat.emissiveIntensity = 0.02 + glowRef.current * 0.65 * profile.ambientMotion;
   });
 
   return (

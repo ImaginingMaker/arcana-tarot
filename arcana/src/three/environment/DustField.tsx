@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useReadingStore } from '../../store/useReadingStore';
+import { useRenderProfile } from '../RenderProfileContext';
 import { getDotTexture } from '../proceduralTextures';
 
 interface DustFieldProps {
@@ -23,12 +24,14 @@ export function DustField({
   opacity = 0.55,
 }: DustFieldProps) {
   const phase = useReadingStore((state) => state.phase);
+  const profile = useRenderProfile();
   const pointsRef = useRef<THREE.Points>(null);
   const speedRef = useRef(speed);
+  const visibleCount = Math.max(12, Math.round(count * profile.particleScale));
 
   const geometry = useMemo(() => {
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i += 1) {
+    const positions = new Float32Array(visibleCount * 3);
+    for (let i = 0; i < visibleCount; i += 1) {
       positions[i * 3] = center[0] + (Math.random() - 0.5) * area[0];
       positions[i * 3 + 1] = center[1] + (Math.random() - 0.5) * area[1];
       positions[i * 3 + 2] = center[2] + (Math.random() - 0.5) * area[2];
@@ -36,7 +39,7 @@ export function DustField({
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     return geo;
-  }, [count]);
+  }, [visibleCount]);
 
   const material = useMemo(
     () =>
@@ -64,7 +67,7 @@ export function DustField({
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
-    const target = phase === 'shuffle' ? speed * 4.4 : speed;
+    const target = phase === 'shuffle' && !profile.reducedMotion ? speed * 4.4 : speed * profile.ambientMotion;
     speedRef.current = THREE.MathUtils.damp(speedRef.current, target, 1.1, dt);
     const points = pointsRef.current;
     if (points) {

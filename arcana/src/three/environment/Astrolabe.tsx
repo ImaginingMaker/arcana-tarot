@@ -2,17 +2,19 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getAstrolabeTexture } from '../proceduralTextures';
+import { useRenderProfile } from '../RenderProfileContext';
 
 /** Oversized rotating golden astrolabe behind the cards — sets the antique atmosphere. */
 export function Astrolabe() {
+  const profile = useRenderProfile();
   const texture = useMemo(() => getAstrolabeTexture(), []);
   const outer = useRef<THREE.Mesh>(null);
   const inner = useRef<THREE.Mesh>(null);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
-    if (outer.current) outer.current.rotation.z += dt * 0.012;
-    if (inner.current) inner.current.rotation.z -= dt * 0.022;
+    if (outer.current) outer.current.rotation.z += dt * 0.012 * profile.ambientMotion;
+    if (inner.current) inner.current.rotation.z -= dt * 0.022 * profile.ambientMotion;
   });
 
   return (

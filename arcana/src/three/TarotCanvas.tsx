@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import type { DeckDefinition } from '../types/tarot';
 import type { DeckTextures } from './textures';
 import { configureTextureQuality } from './textures';
+import { useMotionPreferences } from '../hooks/useMotionPreferences';
+import { RenderProfileContext } from './RenderProfileContext';
 import { useReadingStore } from '../store/useReadingStore';
 import { DeckSelectScene } from './scenes/DeckSelectScene';
 import { ReadingScene } from './scenes/ReadingScene';
@@ -35,13 +37,16 @@ interface TarotCanvasProps {
   textures: DeckTextures | null;
 }
 
-/** Fixed full-viewport WebGL stage shared by the deck selector and the reading ritual. */
 export function TarotCanvas({ deck, textures }: TarotCanvasProps) {
+  const preferences = useMotionPreferences();
+  const { paused, ...profile } = preferences;
+
   return (
     <div className="canvas-stage" aria-hidden="true">
       <Canvas
-        dpr={[1, 1.75]}
-        gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
+        frameloop={paused ? 'never' : 'always'}
+        dpr={[1, profile.dpr]}
+        gl={{ antialias: !profile.compact, alpha: false, powerPreference: 'high-performance' }}
         camera={{ fov: 40, near: 0.1, far: 80, position: [0, 0.5, 9.4] }}
         onCreated={({ gl }) => {
           configureTextureQuality(gl);
@@ -49,10 +54,12 @@ export function TarotCanvas({ deck, textures }: TarotCanvasProps) {
           gl.toneMappingExposure = 1.02;
         }}
       >
-        <color attach="background" args={['#080605']} />
-        <fog attach="fog" args={['#080605', 12, 28]} />
-        <SceneRouter deck={deck} textures={textures} />
-        <PostFX />
+        <RenderProfileContext.Provider value={profile}>
+          <color attach="background" args={['#080605']} />
+          <fog attach="fog" args={['#080605', 12, 28]} />
+          <SceneRouter deck={deck} textures={textures} />
+          <PostFX enabled={profile.bloom} />
+        </RenderProfileContext.Provider>
       </Canvas>
     </div>
   );

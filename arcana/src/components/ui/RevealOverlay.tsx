@@ -1,5 +1,7 @@
+import { useEffect, useMemo, useState } from 'react';
 import { getCardMeaning } from '../../data/decks';
 import { SPREADS } from '../../data/spreads';
+import { useMediaQuery, matchesMedia } from '../../hooks/useMediaQuery';
 import { useReadingStore } from '../../store/useReadingStore';
 import type { DeckDefinition } from '../../types/tarot';
 import { CornerMarks } from './Ornaments';
@@ -19,13 +21,41 @@ export function RevealOverlay({ deck }: { deck: DeckDefinition }) {
   const redraw = useReadingStore((state) => state.redraw);
   const askAgain = useReadingStore((state) => state.askAgain);
   const backToDecks = useReadingStore((state) => state.backToDecks);
+  const isMobile = useMediaQuery('(max-width: 720px)');
+  const [expanded, setExpanded] = useState(() => !matchesMedia('(max-width: 720px)'));
+  const [focusedCardId, setFocusedCardId] = useState<string | null>(null);
   const spread = SPREADS[spreadId];
   const disclaimer = disclaimerFor(deck);
+  const cardMap = useMemo(() => new Map(deck.cards.map((card) => [card.id, card])), [deck]);
+  const focusedCard = focusedCardId ? cardMap.get(focusedCardId) : null;
+  const focusedDrawn = focusedCard ? drawn.find((item) => item.cardId === focusedCard.id) : null;
+
+  useEffect(() => {
+    if (!focusedCardId) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFocusedCardId(null);
+    };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [focusedCardId]);
 
   return (
-    <section className="reveal overlay-layer">
+    <section className={`reveal overlay-layer ${expanded ? 'is-expanded' : 'is-collapsed'}`}>
       <aside className="panel reveal__panel frame" aria-label="牌阵解读">
         <CornerMarks />
+        {isMobile ? (
+          <button
+            type="button"
+            className="reveal__sheet-toggle"
+            aria-expanded={expanded}
+            aria-controls="reading-interpretations"
+            onClick={() => setExpanded((value) => !value)}
+          >
+            <span className="reveal__sheet-handle" />
+            {expanded ? '收起解读 · 查看牌阵' : '展开解读'}
+            <span aria-hidden="true">{expanded ? '⌄' : '⌃'}</span>
+          </button>
+        ) : null}
         <header className="reveal__header">
           <p className="eyebrow">牌阵解读 · {spread.name}</p>
           <h1 className="reveal__title">星辰已落定</h1>
@@ -33,9 +63,9 @@ export function RevealOverlay({ deck }: { deck: DeckDefinition }) {
           {disclaimer ? <p className="reveal__disclaimer">{disclaimer}</p> : null}
         </header>
 
-        <ol className="reveal__list">
+        <ol id="reading-interpretations" className="reveal__list" aria-live="polite">
           {drawn.map((item, index) => {
-            const card = deck.cards.find((entry) => entry.id === item.cardId);
+            const card = cardMap.get(item.cardId);
             if (!card) return null;
             const slot = spread.slots[index];
             const meaning = getCardMeaning(card.meaningKey, item.reversed);
@@ -43,16 +73,21 @@ export function RevealOverlay({ deck }: { deck: DeckDefinition }) {
               <li key={item.cardId} className="reading-entry" style={{ animationDelay: `${120 + index * 70}ms` }}>
                 <div className="reading-entry__head">
                   <span className="reading-entry__num">{String(index + 1).padStart(2, '0')}</span>
-                  <div>
-                    <p className="reading-entry__position">{slot?.label ?? `第 ${index + 1} 张`}</p>
-                    <h3 className="reading-entry__name">
+                  <button
+                    type="button"
+                    className="reading-entry__focus"
+                    aria-label={`查看${card.name}大图，${item.reversed ? '逆位' : '正位'}`}
+                    onClick={() => setFocusedCardId(card.id)}
+                  >
+                    <span className="reading-entry__position">{slot?.label ?? `第 ${index + 1} 张`}</span>
+                    <span className="reading-entry__name">
                       {card.name}
                       <span className="reading-entry__latin">{card.nameEn}</span>
                       <span className={`badge ${item.reversed ? 'badge--rev' : 'badge--up'}`}>
                         {item.reversed ? '逆位' : '正位'}
                       </span>
-                    </h3>
-                  </div>
+                    </span>
+                  </button>
                 </div>
 
                 {meaning ? (
@@ -96,6 +131,31 @@ export function RevealOverlay({ deck }: { deck: DeckDefinition }) {
           </button>
         </footer>
       </aside>
+
+      {focusedCard ? (
+        <div className="card-focus" role="dialog" aria-modal="true" aria-label={`${focusedCard.name}牌面`}>
+          <button className="card-focus__backdrop" aria-label="关闭牌面" onClick={() => setFocusedCardId(null)} />
+          <div className="card-focus__content">
+            <img
+              src={focusedCard.image}
+              alt={`${focusedCard.name}${focusedDrawn?.reversed ? ' · 逆位' : ' · 正位'}`}
+              className={focusedDrawn?.reversed ? 'is-reversed' : ''}
+            />
+            <div className="card-focus__caption">
+              <strong>{focusedCard.name}</strong>
+              <span>{focusedCard.nameEn}</span>
+            </div>
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm card-focus__close"
+              onClick={() => setFocusedCardId(null)}
+              autoFocus
+            >
+              关闭
+            </button>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { DECKS, getDeck } from './data/decks';
 import { useReadingStore } from './store/useReadingStore';
 import { useDeckAssets } from './hooks/useDeckAssets';
@@ -11,6 +11,7 @@ import { DrawOverlay } from './components/ui/DrawOverlay';
 import { RevealOverlay } from './components/ui/RevealOverlay';
 import { LoadingCurtain } from './components/ui/LoadingCurtain';
 import { TransitionVeil } from './components/ui/TransitionVeil';
+import { useDeckSwipe } from './hooks/useDeckSwipe';
 
 export default function App() {
   const phase = useReadingStore((state) => state.phase);
@@ -23,6 +24,15 @@ export default function App() {
 
   const deck = useMemo(() => (deckId ? getDeck(deckId) : null), [deckId]);
   const assets = useDeckAssets(deck);
+  const previousDeck = useCallback(() => {
+    const index = Math.max(0, DECKS.findIndex((item) => item.id === activeDeckId));
+    setActiveDeck(DECKS[(index - 1 + DECKS.length) % DECKS.length].id);
+  }, [activeDeckId, setActiveDeck]);
+  const nextDeck = useCallback(() => {
+    const index = Math.max(0, DECKS.findIndex((item) => item.id === activeDeckId));
+    setActiveDeck(DECKS[(index + 1) % DECKS.length].id);
+  }, [activeDeckId, setActiveDeck]);
+  useDeckSwipe(phase === 'deck-select' && !enteringDeck, previousDeck, nextDeck);
 
   useEffect(() => {
     if (phase !== 'deck-select') return;

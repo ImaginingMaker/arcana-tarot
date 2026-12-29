@@ -15,6 +15,7 @@ import { SceneLights } from '../environment/SceneLights';
 import { SparkBursts } from '../environment/SparkBursts';
 import { CameraRig } from '../CameraRig';
 import { SHUFFLE_DURATION } from '../../config';
+import { useRenderProfile } from '../RenderProfileContext';
 
 interface ReadingSceneProps {
   deck: DeckDefinition;
@@ -54,6 +55,7 @@ export function ReadingScene({ deck, textures }: ReadingSceneProps) {
   const finishShuffle = useReadingStore((state) => state.finishShuffle);
   const drawCard = useReadingStore((state) => state.drawCard);
   const size = useThree((state) => state.size);
+  const profile = useRenderProfile();
   const spread = SPREADS[spreadId];
   const { fanOrder, fanCount, drawnMap } = useCardIndexes(deckOrder, drawn, spread.slots);
 
@@ -104,7 +106,9 @@ export function ReadingScene({ deck, textures }: ReadingSceneProps) {
       }
     }
     if (phase !== 'shuffle') return;
-    const t = Math.min(1, (performance.now() - shuffleStartRef.current) / 1000 / SHUFFLE_DURATION);
+    const t = profile.reducedMotion
+      ? 1
+      : Math.min(1, (performance.now() - shuffleStartRef.current) / 1000 / SHUFFLE_DURATION);
     motion.shuffleT.current = t;
     if (t >= 1 && !shuffleDoneRef.current) {
       shuffleDoneRef.current = true;

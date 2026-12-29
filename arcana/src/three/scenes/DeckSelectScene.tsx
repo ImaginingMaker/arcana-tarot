@@ -13,6 +13,8 @@ import { DustField } from '../environment/DustField';
 import { SceneLights } from '../environment/SceneLights';
 import { CameraRig } from '../CameraRig';
 import { clamp } from '../../lib/math';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { useRenderProfile } from '../RenderProfileContext';
 
 function useCoverTextures() {
   const [textures, setTextures] = useState<Record<string, THREE.Texture>>({});
@@ -51,6 +53,8 @@ interface ShowcaseCardProps {
 
 function ShowcaseCard({ deck, texture, offset, entering, onFocus, onActivate }: ShowcaseCardProps) {
   const groupRef = useRef<THREE.Group>(null);
+  const profile = useRenderProfile();
+  const isMobile = useMediaQuery('(max-width: 720px)');
   const hoveredRef = useRef(false);
   const active = offset === 0;
 
@@ -101,8 +105,8 @@ function ShowcaseCard({ deck, texture, offset, entering, onFocus, onActivate }: 
     const group = groupRef.current;
     if (!group) return;
     const dt = Math.min(delta, 0.05);
-    const t = state.clock.elapsedTime;
-    const abs = Math.abs(offset);
+    const t = state.clock.elapsedTime * profile.ambientMotion;
+    const abs = isMobile && Math.abs(offset) > 1 ? 1000 : Math.abs(offset);
 
     let targetX = offset * 2.22;
     let targetY = active ? 0.54 : 0.16 - abs * 0.14;
@@ -120,7 +124,7 @@ function ShowcaseCard({ deck, texture, offset, entering, onFocus, onActivate }: 
         targetScale *= 1.045;
       }
       if (entering && enterStartRef.current > 0) {
-        const progress = clamp((performance.now() - enterStartRef.current) / 620);
+        const progress = clamp((performance.now() - enterStartRef.current) / (640 * profile.durationScale));
         const e = progress * progress;
         targetZ += e * 4.4;
         targetScale += e * 0.9;
@@ -213,12 +217,13 @@ export function DeckSelectScene() {
   const enterDeck = useReadingStore((state) => state.enterDeck);
   const textures = useCoverTextures();
   const activeIndex = Math.max(0, DECKS.findIndex((deck) => deck.id === activeDeckId));
+  const profile = useRenderProfile();
 
   useEffect(() => {
     if (!enteringDeck) return;
-    const timeout = window.setTimeout(() => enterDeck(activeDeckId), 640);
+    const timeout = window.setTimeout(() => enterDeck(activeDeckId), 640 * profile.durationScale);
     return () => window.clearTimeout(timeout);
-  }, [enteringDeck, activeDeckId, enterDeck]);
+  }, [enteringDeck, activeDeckId, enterDeck, profile.durationScale]);
 
   return (
     <>
