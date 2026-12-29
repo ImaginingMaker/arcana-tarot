@@ -19,8 +19,8 @@
   --muted: #9c8b70;
   --oxblood: #3a1512;
 
-  --font-display: 'Cinzel', 'Baskerville', 'Times New Roman', 'Songti SC', 'STSong', 'Noto Serif SC', serif;
-  --font-serif: 'Cormorant Garamond', 'Baskerville', 'Times New Roman', 'Songti SC', 'STSong', 'Noto Serif SC', serif;
+  --font-display: "Cinzel", "Baskerville", "Times New Roman", "Songti SC", "STSong", "Noto Serif SC", serif;
+  --font-serif: "Cormorant Garamond", "Baskerville", "Times New Roman", "Songti SC", "STSong", "Noto Serif SC", serif;
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --shadow-deep: 0 30px 80px rgba(0, 0, 0, 0.68);

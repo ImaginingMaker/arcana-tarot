@@ -55,21 +55,22 @@ export function QuestionOverlay({ deck }: { deck: DeckDefinition }) {
           <span className="field__label">选择牌阵</span>
           <div className="spread-grid" role="radiogroup" aria-label="牌阵">
             {SPREAD_LIST.map((spread) => (
-              <button
-                key={spread.id}
-                type="button"
-                role="radio"
-                aria-checked={spread.id === spreadId}
-                className={`spread-option ${spread.id === spreadId ? 'is-active' : ''}`}
-                onClick={() => setSpread(spread.id)}
-              >
+              <label key={spread.id} className={`spread-option ${spread.id === spreadId ? 'is-active' : ''}`}>
+                <input
+                  className="spread-option__input"
+                  type="radio"
+                  name="spread"
+                  value={spread.id}
+                  checked={spread.id === spreadId}
+                  onChange={() => setSpread(spread.id)}
+                />
                 <span className="spread-option__top">
                   <span className="spread-option__name">{spread.name}</span>
                   <span className="spread-option__count">{spread.slots.length} 张</span>
                 </span>
                 <span className="spread-option__latin">{spread.nameEn}</span>
                 <span className="spread-option__tagline">{spread.tagline}</span>
-              </button>
+              </label>
             ))}
           </div>
         </div>

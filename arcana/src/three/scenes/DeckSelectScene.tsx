@@ -108,11 +108,11 @@ function ShowcaseCard({ deck, texture, offset, entering, onFocus, onActivate }: 
     const t = state.clock.elapsedTime * profile.ambientMotion;
     const abs = isMobile && Math.abs(offset) > 1 ? 1000 : Math.abs(offset);
 
-    let targetX = offset * 2.22;
+    const targetX = offset * 2.22;
     let targetY = active ? 0.54 : 0.16 - abs * 0.14;
     let targetZ = active ? 1.25 : 0.35 - abs * 0.72;
     let targetRotY = -offset * 0.34;
-    let targetRotZ = offset * 0.03;
+    const targetRotZ = offset * 0.03;
     let targetScale = active ? 1.22 : 0.9 - abs * 0.045;
 
     if (active) {
@@ -196,6 +196,7 @@ function ShowcaseCard({ deck, texture, offset, entering, onFocus, onActivate }: 
       <mesh geometry={coreGeo} material={CARD_EDGE_MATERIAL} />
       <mesh geometry={faceGeo} material={material} position-z={CARD_THICKNESS / 2 + 0.001} />
       <mesh geometry={faceGeo} material={material} position-z={-(CARD_THICKNESS / 2 + 0.001)} rotation-y={Math.PI} />
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: Three.js 网格通过画布射线拾取，外层提供键盘与手势导航。 */}
       <mesh
         geometry={faceGeo}
         position-z={0.04}
@@ -216,7 +217,10 @@ export function DeckSelectScene() {
   const requestEnterDeck = useReadingStore((state) => state.requestEnterDeck);
   const enterDeck = useReadingStore((state) => state.enterDeck);
   const textures = useCoverTextures();
-  const activeIndex = Math.max(0, DECKS.findIndex((deck) => deck.id === activeDeckId));
+  const activeIndex = Math.max(
+    0,
+    DECKS.findIndex((deck) => deck.id === activeDeckId),
+  );
   const profile = useRenderProfile();
 
   useEffect(() => {

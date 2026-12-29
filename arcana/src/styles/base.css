@@ -63,8 +63,8 @@ button {
 
 .canvas-stage canvas {
   display: block;
-  width: 100% !important;
-  height: 100% !important;
+  width: 100%;
+  height: 100%;
   touch-action: pan-y;
 }
 
@@ -73,12 +73,7 @@ button {
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  background: radial-gradient(
-    ellipse at 50% 46%,
-    transparent 40%,
-    rgba(3, 2, 1, 0.5) 80%,
-    rgba(0, 0, 0, 0.86) 100%
-  );
+  background: radial-gradient(ellipse at 50% 46%, transparent 40%, rgba(3, 2, 1, 0.5) 80%, rgba(0, 0, 0, 0.86) 100%);
 }
 
 .backdrop-grain {
@@ -336,6 +331,7 @@ button {
 /* ------------------------------------------------------------------ */
 /* Panels & ornaments                                                  */
 /* ------------------------------------------------------------------ */
+/* biome-ignore lint/style/noDescendingSpecificity: 独立指针层规则不把布局选择器提升为全局规则。 */
 .panel {
   position: relative;
   border: 1px solid rgba(201, 163, 92, 0.34);
@@ -349,7 +345,7 @@ button {
 }
 
 .frame::before {
-  content: '';
+  content: "";
   position: absolute;
   inset: 7px;
   border: 1px solid rgba(201, 163, 92, 0.16);
@@ -366,7 +362,7 @@ button {
 }
 
 .corner::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 4px;
   border: 1px solid rgba(220, 184, 119, 0.5);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getCardMeaning } from '../../data/decks';
 import { SPREADS } from '../../data/spreads';
 import { useMediaQuery, matchesMedia } from '../../hooks/useMediaQuery';
@@ -24,6 +24,8 @@ export function RevealOverlay({ deck }: { deck: DeckDefinition }) {
   const isMobile = useMediaQuery('(max-width: 720px)');
   const [expanded, setExpanded] = useState(() => !matchesMedia('(max-width: 720px)'));
   const [focusedCardId, setFocusedCardId] = useState<string | null>(null);
+  const closeFocusButtonRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const spread = SPREADS[spreadId];
   const disclaimer = disclaimerFor(deck);
   const cardMap = useMemo(() => new Map(deck.cards.map((card) => [card.id, card])), [deck]);
@@ -32,11 +34,16 @@ export function RevealOverlay({ deck }: { deck: DeckDefinition }) {
 
   useEffect(() => {
     if (!focusedCardId) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    closeFocusButtonRef.current?.focus({ preventScroll: true });
     const close = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setFocusedCardId(null);
     };
     window.addEventListener('keydown', close);
-    return () => window.removeEventListener('keydown', close);
+    return () => {
+      window.removeEventListener('keydown', close);
+      previousFocusRef.current?.focus({ preventScroll: true });
+    };
   }, [focusedCardId]);
 
   return (
@@ -134,7 +141,12 @@ export function RevealOverlay({ deck }: { deck: DeckDefinition }) {
 
       {focusedCard ? (
         <div className="card-focus" role="dialog" aria-modal="true" aria-label={`${focusedCard.name}牌面`}>
-          <button className="card-focus__backdrop" aria-label="关闭牌面" onClick={() => setFocusedCardId(null)} />
+          <button
+            type="button"
+            className="card-focus__backdrop"
+            aria-label="关闭牌面"
+            onClick={() => setFocusedCardId(null)}
+          />
           <div className="card-focus__content">
             <img
               src={focusedCard.image}
@@ -148,8 +160,8 @@ export function RevealOverlay({ deck }: { deck: DeckDefinition }) {
             <button
               type="button"
               className="btn btn--ghost btn--sm card-focus__close"
+              ref={closeFocusButtonRef}
               onClick={() => setFocusedCardId(null)}
-              autoFocus
             >
               关闭
             </button>

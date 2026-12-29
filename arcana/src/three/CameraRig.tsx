@@ -19,10 +19,7 @@ export function CameraRig({ mode }: CameraRigProps) {
   const spreadId = useReadingStore((state) => state.spreadId);
   const lookRef = useRef({ x: 0, y: 0.1 });
 
-  const desired = useMemo(
-    () => ({ x: 0, y: 0.4, z: 9.4, lookX: 0, lookY: 0.1 }),
-    [],
-  );
+  const desired = useMemo(() => ({ x: 0, y: 0.4, z: 9.4, lookX: 0, lookY: 0.1 }), []);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -45,8 +42,7 @@ export function CameraRig({ mode }: CameraRigProps) {
     const parallax = mode === 'select' ? 0.36 : 0.2;
 
     desired.x = shiftX + px * parallax + Math.sin(t * 0.21) * 0.045 * profile.ambientMotion;
-    desired.y =
-      (mode === 'select' ? 0.16 : 0.5) + py * 0.14 + Math.sin(t * 0.17 + 1) * 0.025 * profile.ambientMotion;
+    desired.y = (mode === 'select' ? 0.16 : 0.5) + py * 0.14 + Math.sin(t * 0.17 + 1) * 0.025 * profile.ambientMotion;
     desired.z = dist + extraDist + Math.sin(t * 0.14 + 0.6) * 0.07 * profile.ambientMotion;
     desired.lookX = shiftX * 0.9 + px * 0.06;
     desired.lookY = (mode === 'select' ? 0.06 : 0.22) + py * 0.035;

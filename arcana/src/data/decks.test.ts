@@ -122,8 +122,16 @@ describe('card definitions and assets', () => {
 
   it('applies historical numbering and archetype mappings to old decks', () => {
     const rws = getDeck('rider-waite');
-    expect(rws.cards.find((c) => c.id === 'major-08')).toMatchObject({ name: '力量', nameEn: 'Strength', numberLabel: 'VIII' });
-    expect(rws.cards.find((c) => c.id === 'major-11')).toMatchObject({ name: '正义', nameEn: 'Justice', numberLabel: 'XI' });
+    expect(rws.cards.find((c) => c.id === 'major-08')).toMatchObject({
+      name: '力量',
+      nameEn: 'Strength',
+      numberLabel: 'VIII',
+    });
+    expect(rws.cards.find((c) => c.id === 'major-11')).toMatchObject({
+      name: '正义',
+      nameEn: 'Justice',
+      numberLabel: 'XI',
+    });
 
     const marseille = getDeck('marseille');
     expect(marseille.cards.find((c) => c.id === 'major-11')).toMatchObject({

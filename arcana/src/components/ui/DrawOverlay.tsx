@@ -4,10 +4,11 @@ import { REVEAL_DELAY_MS } from '../../config';
 import { useReadingStore } from '../../store/useReadingStore';
 import type { DeckDefinition } from '../../types/tarot';
 
-export function DrawOverlay({ deck }: { deck: DeckDefinition }) {
+export function DrawOverlay({ deck, staticDeck = false }: { deck: DeckDefinition; staticDeck?: boolean }) {
   const spreadId = useReadingStore((state) => state.spreadId);
   const drawn = useReadingStore((state) => state.drawn);
   const drawRandom = useReadingStore((state) => state.drawRandom);
+  const drawCard = useReadingStore((state) => state.drawCard);
   const reveal = useReadingStore((state) => state.reveal);
   const spread = SPREADS[spreadId];
   const complete = drawn.length >= spread.slots.length;
@@ -19,7 +20,7 @@ export function DrawOverlay({ deck }: { deck: DeckDefinition }) {
   }, [complete, reveal]);
 
   return (
-    <section className="draw overlay-layer">
+    <section className={`draw overlay-layer ${staticDeck ? 'static-mode' : ''}`}>
       <div className="draw__top">
         <p className="eyebrow">
           {deck.name} · {spread.name}
@@ -37,6 +38,29 @@ export function DrawOverlay({ deck }: { deck: DeckDefinition }) {
           })}
         </ol>
       </div>
+
+      {staticDeck && !complete ? (
+        <fieldset className="static-deck">
+          <legend className="hint">3D 暂不可用 · 从下面任选一张心仪的牌</legend>
+          <div className="static-deck__grid">
+            {deck.cards.map((card) => {
+              const selected = drawn.some((item) => item.cardId === card.id);
+              if (selected) return null;
+              return (
+                <button
+                  key={card.id}
+                  className="static-deck__card"
+                  type="button"
+                  aria-label={`选择第 ${deck.cards.indexOf(card) + 1} 张牌背`}
+                  onClick={() => drawCard(card.id)}
+                >
+                  <img src={deck.back ?? deck.cover} alt="牌背" loading="lazy" />
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ) : null}
 
       <div className="draw__bottom">
         {complete ? (

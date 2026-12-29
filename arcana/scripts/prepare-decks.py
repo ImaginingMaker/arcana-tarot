@@ -19,7 +19,7 @@ Outputs:
   - src/data/deckCards.generated.json
   - src/data/meanings.zh.json
 
-Requires: python3 + Pillow, node (for parsing tarot-data.js).
+Requires: python3 + Pillow, node + json5 (for parsing tarot-data.js without executing it).
 """
 from __future__ import annotations
 
@@ -80,13 +80,42 @@ FR_DISPLAY = {
 
 
 def load_meanings() -> dict:
-    node_code = (
-        "const fs=require('fs');"
-        "const src=fs.readFileSync(process.argv[1],'utf8');"
-        "const cards=new Function(src+'; return tarotCards;')();"
-        "process.stdout.write(JSON.stringify(cards));"
-    )
-    raw = subprocess.check_output(["node", "-e", node_code, str(MEANINGS_JS)])
+    # 只解析静态对象，不执行参考仓库中的 JavaScript。
+    node_code = r'''
+const fs = require('fs');
+const JSON5 = require('json5');
+const source = fs.readFileSync(process.argv[1], 'utf8');
+const start = source.indexOf('[', source.indexOf('const tarotCards'));
+const end = source.indexOf('\n];', start);
+if (start < 0 || end < 0) throw new Error('无法定位静态 tarotCards 数组');
+// 两个已知包装器只负责补齐元数据，读取牌义只需保留对象内容。
+const data = source.slice(start, end + 2)
+  .replace(/\bminorCard\s*\(/g, '')
+  .replace(/\}\),/g, '},')
+  .replace(/(^\s*\})\s*\)/gm, '$1')
+  .replace(/\bimage:\s*tarotImage\s*\(\s*("[^"]+")\s*\)/g, 'image: $1');
+const cards = JSON5.parse(data).map(card => ({
+  group: 'minor',
+  groupName: '小阿卡纳',
+  ...card,
+}));
+if (cards.length !== 78 || new Set(cards.map(c => c.id)).size !== 78) {
+  throw new Error('牌义数据应为 78 条且 ID 唯一');
+}
+for (const card of cards) {
+  for (const field of ['id', 'name', 'englishName', 'symbolism', 'learningTip']) {
+    if (typeof card[field] !== 'string' || !card[field]) throw new Error(`缺少字段：${card.id}.${field}`);
+  }
+  for (const side of [card.upright, card.reversed]) {
+    if (!Array.isArray(side.keywords) || !side.keywords.length || !side.meaning || !side.advice) {
+      throw new Error(`正逆位字段不完整：${card.id}`);
+    }
+    if (side.keywords.some(keyword => typeof keyword !== 'string')) throw new Error(`关键词不是文本：${card.id}`);
+  }
+}
+process.stdout.write(JSON.stringify(cards));
+'''
+    raw = subprocess.check_output(["node", "-e", node_code, str(MEANINGS_JS)], cwd=PROJECT)
     cards = json.loads(raw)
     out = {}
     for c in cards:

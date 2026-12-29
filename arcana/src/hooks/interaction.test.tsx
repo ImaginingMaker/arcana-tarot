@@ -20,7 +20,10 @@ function mockMediaQuery(matches = false): MutableMediaQuery {
     addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
     removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
   } as unknown as MediaQueryList;
-  vi.stubGlobal('matchMedia', vi.fn(() => media));
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => media),
+  );
   return {
     media,
     setMatches: (value) => {

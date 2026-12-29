@@ -140,9 +140,7 @@ describe('RevealOverlay', () => {
       ],
     });
     const { container } = render(<RevealOverlay deck={sola} />);
-    expect(container.querySelector('.reveal__disclaimer')?.textContent).toContain(
-      '索拉布斯卡大阿卡纳为独特图像体系',
-    );
+    expect(container.querySelector('.reveal__disclaimer')?.textContent).toContain('索拉布斯卡大阿卡纳为独特图像体系');
     expect(container.querySelectorAll('.reading-entry__meaning--unmapped')).toHaveLength(2);
     const entries = Array.from(container.querySelectorAll('.reading-entry'));
     expect(entries[0].textContent).toContain('大阿卡纳 00');

@@ -13,9 +13,11 @@ interface MockGradient {
 function createRecordingContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const ops: string[] = [];
   const gradient: MockGradient = { addColorStop: () => undefined };
-  const record = (name: string) => (..._args: unknown[]) => {
-    ops.push(name);
-  };
+  const record =
+    (name: string) =>
+    (..._args: unknown[]) => {
+      ops.push(name);
+    };
   const ctx = {
     canvas,
     fillStyle: '' as string | CanvasGradient,

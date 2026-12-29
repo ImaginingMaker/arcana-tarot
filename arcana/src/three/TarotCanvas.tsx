@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { DeckDefinition } from '../types/tarot';
@@ -35,15 +36,17 @@ function SceneRouter({ deck, textures }: { deck: DeckDefinition | null; textures
 interface TarotCanvasProps {
   deck: DeckDefinition | null;
   textures: DeckTextures | null;
+  fallback?: ReactNode;
 }
 
-export function TarotCanvas({ deck, textures }: TarotCanvasProps) {
+export function TarotCanvas({ deck, textures, fallback }: TarotCanvasProps) {
   const preferences = useMotionPreferences();
   const { paused, ...profile } = preferences;
 
   return (
     <div className="canvas-stage" aria-hidden="true">
       <Canvas
+        fallback={fallback}
         frameloop={paused ? 'never' : 'always'}
         dpr={[1, profile.dpr]}
         gl={{ antialias: !profile.compact, alpha: false, powerPreference: 'high-performance' }}

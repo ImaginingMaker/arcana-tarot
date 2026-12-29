@@ -16,14 +16,19 @@ export function LoadingCurtain({ deck, assets }: LoadingCurtainProps) {
     <div className={`curtain ${ready ? 'is-hidden' : ''}`} aria-live="polite">
       <div className="curtain__inner">
         <BrandMark className="curtain__mark" />
-        <p className="eyebrow">正在唤醒牌组</p>
+        <p className="eyebrow">{error ? '牌面暂时未能抵达' : '正在唤醒牌组'}</p>
         <h2 className="curtain__name">{deck.name}</h2>
         <div className="curtain__bar">
           <span style={{ width: `${percent}%` }} />
         </div>
-        <p className="curtain__meta">
-          {error ? '牌面加载失败，请刷新后重试' : `${percent}% · ${deck.cardCount} 张古牌正在归位`}
+        <p className="curtain__meta" role={error ? 'alert' : undefined}>
+          {error ? '牌面加载失败，请检查网络后重试' : `${percent}% · ${deck.cardCount} 张古牌正在归位`}
         </p>
+        {error && assets.retry ? (
+          <button type="button" className="btn btn--ghost btn--sm" onClick={assets.retry}>
+            重新加载牌面
+          </button>
+        ) : null}
       </div>
     </div>
   );

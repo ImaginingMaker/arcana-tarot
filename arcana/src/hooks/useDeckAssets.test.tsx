@@ -24,7 +24,7 @@ beforeEach(() => {
 describe('useDeckAssets', () => {
   it('无牌组时保持空闲', () => {
     const { result } = renderHook(() => useDeckAssets(null));
-    expect(result.current).toEqual({ status: 'idle', textures: null, progress: 0 });
+    expect(result.current).toMatchObject({ status: 'idle', textures: null, progress: 0 });
     expect(mocks.acquireDeckTextures).not.toHaveBeenCalled();
   });
 
@@ -32,15 +32,17 @@ describe('useDeckAssets', () => {
     const deck = getDeck('rider-waite');
     let reportProgress: ((loaded: number, total: number) => void) | undefined;
     let resolveLoad: ((value: DeckTextures) => void) | undefined;
-    mocks.acquireDeckTextures.mockImplementation((_deck: DeckDefinition, onProgress?: (l: number, t: number) => void) => {
-      reportProgress = onProgress;
-      return {
-        ready: new Promise<DeckTextures>((resolve) => {
-          resolveLoad = resolve;
-        }),
-        release: mocks.release,
-      };
-    });
+    mocks.acquireDeckTextures.mockImplementation(
+      (_deck: DeckDefinition, onProgress?: (l: number, t: number) => void) => {
+        reportProgress = onProgress;
+        return {
+          ready: new Promise<DeckTextures>((resolve) => {
+            resolveLoad = resolve;
+          }),
+          release: mocks.release,
+        };
+      },
+    );
 
     const { result } = renderHook(() => useDeckAssets(deck));
     await waitFor(() => expect(result.current.status).toBe('loading'));
@@ -71,6 +73,10 @@ describe('useDeckAssets', () => {
     expect(result.current.textures).toBeNull();
     expect(result.current.progress).toBe(0);
     expect(consoleError).toHaveBeenCalled();
+    mocks.acquireDeckTextures.mockReturnValue({ ready: Promise.resolve(fakeTextures), release: mocks.release });
+    act(() => result.current.retry?.());
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(mocks.acquireDeckTextures).toHaveBeenCalledTimes(2);
   });
 
   it('切换牌组与卸载时释放各自持有的引用', async () => {

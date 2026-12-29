@@ -18,7 +18,12 @@ export function BrandMark({ className }: IconProps) {
         strokeLinejoin="round"
         opacity="0.9"
       />
-      <path d="M12.5 12.5 20 20M51.5 12.5 44 20M12.5 51.5 20 44M51.5 51.5 44 44" stroke="currentColor" strokeWidth="0.8" opacity="0.6" />
+      <path
+        d="M12.5 12.5 20 20M51.5 12.5 44 20M12.5 51.5 20 44M51.5 51.5 44 44"
+        stroke="currentColor"
+        strokeWidth="0.8"
+        opacity="0.6"
+      />
     </svg>
   );
 }

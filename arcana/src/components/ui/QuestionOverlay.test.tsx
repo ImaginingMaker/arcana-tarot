@@ -20,9 +20,9 @@ describe('QuestionOverlay', () => {
     expect(screen.getByLabelText(/你的问题/)).toBeTruthy();
     const radios = screen.getAllByRole('radio');
     expect(radios).toHaveLength(3);
-    expect(screen.getByRole('radio', { name: /时间之流/ }).getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByRole('radio', { name: /单张指引/ }).getAttribute('aria-checked')).toBe('false');
-    expect(screen.getByRole('radio', { name: /凯尔特十字/ }).getAttribute('aria-checked')).toBe('false');
+    expect((screen.getByRole('radio', { name: /时间之流/ }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole('radio', { name: /单张指引/ }) as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByRole('radio', { name: /凯尔特十字/ }) as HTMLInputElement).checked).toBe(false);
     expect(screen.getByText('3 张')).toBeTruthy();
     expect(screen.getByText('10 张')).toBeTruthy();
   });
@@ -31,7 +31,7 @@ describe('QuestionOverlay', () => {
     render(<QuestionOverlay deck={deck} />);
     fireEvent.click(screen.getByRole('radio', { name: /凯尔特十字/ }));
     expect(useReadingStore.getState().spreadId).toBe('celtic');
-    expect(screen.getByRole('radio', { name: /凯尔特十字/ }).getAttribute('aria-checked')).toBe('true');
+    expect((screen.getByRole('radio', { name: /凯尔特十字/ }) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole('radio', { name: /单张指引/ }));
     expect(useReadingStore.getState().spreadId).toBe('single');
   });

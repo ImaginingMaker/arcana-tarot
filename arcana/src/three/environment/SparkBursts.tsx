@@ -75,7 +75,7 @@ function Burst({ id, origin, onDone }: BurstData & { onDone: (id: number) => voi
       return;
     }
     const spread = easeOutQuint(clamp(u));
-    const fade = Math.pow(1 - u, 1.7);
+    const fade = (1 - u) ** 1.7;
     for (let i = 0; i < PARTICLE_COUNT; i += 1) {
       const dir = data.directions[i];
       const radius = data.speeds[i] * spread;

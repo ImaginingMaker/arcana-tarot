@@ -29,17 +29,19 @@ export function DustField({
   const speedRef = useRef(speed);
   const visibleCount = Math.max(12, Math.round(count * profile.particleScale));
 
+  const [centerX, centerY, centerZ] = center;
+  const [areaX, areaY, areaZ] = area;
   const geometry = useMemo(() => {
     const positions = new Float32Array(visibleCount * 3);
     for (let i = 0; i < visibleCount; i += 1) {
-      positions[i * 3] = center[0] + (Math.random() - 0.5) * area[0];
-      positions[i * 3 + 1] = center[1] + (Math.random() - 0.5) * area[1];
-      positions[i * 3 + 2] = center[2] + (Math.random() - 0.5) * area[2];
+      positions[i * 3] = centerX + (Math.random() - 0.5) * areaX;
+      positions[i * 3 + 1] = centerY + (Math.random() - 0.5) * areaY;
+      positions[i * 3 + 2] = centerZ + (Math.random() - 0.5) * areaZ;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     return geo;
-  }, [visibleCount]);
+  }, [visibleCount, centerX, centerY, centerZ, areaX, areaY, areaZ]);
 
   const material = useMemo(
     () =>

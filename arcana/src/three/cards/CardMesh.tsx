@@ -302,6 +302,7 @@ export function CardMesh({ card, frontTexture, backTexture, index, total, intera
         <mesh geometry={faceGeo} material={frontMat} position-z={CARD_THICKNESS / 2 + 0.001} />
         <mesh geometry={faceGeo} material={backMat} position-z={-(CARD_THICKNESS / 2 + 0.001)} rotation-y={Math.PI} />
         {interactive && (
+          // biome-ignore lint/a11y/noStaticElementInteractions: Three.js 网格通过画布射线拾取，外层提供键盘代抽入口。
           <mesh
             geometry={faceGeo}
             position-z={-0.055}
@@ -310,13 +311,7 @@ export function CardMesh({ card, frontTexture, backTexture, index, total, intera
             onPointerOut={handleOut}
             onClick={handleClick}
           >
-            <meshBasicMaterial
-              transparent
-              opacity={0}
-              depthWrite={false}
-              colorWrite={false}
-              side={THREE.DoubleSide}
-            />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} side={THREE.DoubleSide} />
           </mesh>
         )}
       </group>

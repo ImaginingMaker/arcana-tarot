@@ -7,7 +7,10 @@ export function DeckSelectOverlay() {
   const setActiveDeck = useReadingStore((state) => state.setActiveDeck);
   const requestEnterDeck = useReadingStore((state) => state.requestEnterDeck);
 
-  const index = Math.max(0, DECKS.findIndex((deck) => deck.id === activeDeckId));
+  const index = Math.max(
+    0,
+    DECKS.findIndex((deck) => deck.id === activeDeckId),
+  );
   const deck = DECKS[index];
   const prev = DECKS[(index - 1 + DECKS.length) % DECKS.length];
   const next = DECKS[(index + 1) % DECKS.length];
@@ -66,7 +69,9 @@ export function DeckSelectOverlay() {
               <span className="btn__arrow">→</span>
             </button>
           </div>
-          <p className="deck-info__source">典藏来源 · {deck.source.name} · {deck.source.license}</p>
+          <p className="deck-info__source">
+            典藏来源 · {deck.source.name} · {deck.source.license}
+          </p>
         </article>
 
         <div className="deck-dots" role="tablist" aria-label="牌组列表">

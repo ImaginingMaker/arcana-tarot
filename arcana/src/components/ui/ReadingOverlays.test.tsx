@@ -59,11 +59,7 @@ describe('DrawOverlay', () => {
     const pips = () => Array.from(container.querySelectorAll('.draw-pip'));
     expect(pips()).toHaveLength(3);
     expect(pips()[0].className).toContain('is-current');
-    expect(pips().map((pip) => pip.textContent)).toEqual([
-      '01过去',
-      '02现在',
-      '03未来',
-    ]);
+    expect(pips().map((pip) => pip.textContent)).toEqual(['01过去', '02现在', '03未来']);
 
     fireEvent.click(screen.getByRole('button', { name: '随机代抽一张' }));
     expect(useReadingStore.getState().drawn).toHaveLength(1);
@@ -99,6 +95,15 @@ describe('DrawOverlay', () => {
     expect(useReadingStore.getState().phase).toBe('reveal');
   });
 
+  it('WebGL 不可用时仅用牌背选择，仍可抽取指定牌', () => {
+    seedReadingState({ phase: 'draw', deckId: deck.id, spreadId: 'single', deckOrder: allCardIds });
+    render(<DrawOverlay deck={deck} staticDeck />);
+    const pick = screen.getByRole('button', { name: '选择第 1 张牌背' });
+    expect(pick.querySelector('img')?.getAttribute('src')).toBe(deck.back);
+    fireEvent.click(pick);
+    expect(useReadingStore.getState().drawn[0]?.cardId).toBe(deck.cards[0].id);
+  });
+
   it('supports the single-card spread', () => {
     seedReadingState({ phase: 'draw', deckId: deck.id, spreadId: 'single', deckOrder: allCardIds });
     const { container } = render(<DrawOverlay deck={deck} />);
@@ -129,9 +134,12 @@ describe('LoadingCurtain', () => {
     expect(container.querySelector('.curtain')?.className).toContain('is-hidden');
     expect(screen.getByText(/100% · 78 张古牌正在归位/)).toBeTruthy();
 
-    rerender(<LoadingCurtain deck={deck} assets={{ status: 'error', textures: null, progress: 0 }} />);
+    const retry = vi.fn();
+    rerender(<LoadingCurtain deck={deck} assets={{ status: 'error', textures: null, progress: 0, retry }} />);
     expect(container.querySelector('.curtain')?.className).not.toContain('is-hidden');
-    expect(screen.getByText('牌面加载失败，请刷新后重试')).toBeTruthy();
+    expect(screen.getByText('牌面加载失败，请检查网络后重试')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '重新加载牌面' }));
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 });
 
