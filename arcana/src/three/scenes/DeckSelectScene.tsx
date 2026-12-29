@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { DECKS } from '../../data/decks';
 import type { DeckDefinition } from '../../types/tarot';
 import { useReadingStore } from '../../store/useReadingStore';
-import { CARD_HEIGHT, CARD_THICKNESS } from '../../config';
+import { CARD_THICKNESS } from '../../config';
 import { CARD_EDGE_MATERIAL, getCoreGeometry, getFaceGeometry } from '../cardGeometry';
 import { acquireTexture } from '../textures';
 import { getGlowTexture } from '../proceduralTextures';
@@ -15,59 +15,68 @@ import { CameraRig } from '../CameraRig';
 import { clamp } from '../../lib/math';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useRenderProfile } from '../RenderProfileContext';
+import { carouselOffset, stepCarouselPosition } from '../carouselMotion';
 
-function useCoverTextures() {
-  const [textures, setTextures] = useState<Record<string, THREE.Texture>>({});
+interface CoverAssets {
+  textures: Record<string, THREE.Texture>;
+  ready: boolean;
+  error: boolean;
+}
+
+function useCoverTextures(reloadToken = 0): CoverAssets {
+  const [assets, setAssets] = useState<CoverAssets>({ textures: {}, ready: false, error: false });
+
   useEffect(() => {
     let cancelled = false;
+    setAssets({ textures: {}, ready: false, error: false });
     const requests = DECKS.map((deck) => ({ deck, request: acquireTexture(deck.cover) }));
-    Promise.all(requests.map(async ({ deck, request }) => [deck.id, await request.ready] as const))
+    Promise.all(
+      requests.map(async ({ deck, request }) => {
+        const texture = await request.ready;
+        return [deck.id, texture] as const;
+      }),
+    )
       .then((loaded) => {
-        if (!cancelled) setTextures(Object.fromEntries(loaded));
+        if (!cancelled) setAssets({ textures: Object.fromEntries(loaded), ready: true, error: false });
       })
-      .catch((error: unknown) => console.error(error));
+      .catch((error: unknown) => {
+        console.error(error);
+        if (!cancelled) setAssets((previous) => ({ ...previous, error: true, ready: false }));
+      });
     return () => {
       cancelled = true;
       for (const { request } of requests) request.release();
     };
-  }, []);
-  return textures;
-}
+    // biome-ignore lint/correctness/useExhaustiveDependencies: 重试时重新获取失败资源。
+  }, [reloadToken]);
 
-function circularOffset(index: number, activeIndex: number, total: number): number {
-  let offset = index - activeIndex;
-  const half = Math.floor(total / 2);
-  if (offset > half) offset -= total;
-  if (offset < -half) offset += total;
-  return clamp(offset, -half, half);
+  return assets;
 }
 
 interface ShowcaseCardProps {
   deck: DeckDefinition;
   texture: THREE.Texture;
-  offset: number;
+  offsetRef: { current: number };
   entering: boolean;
   onFocus: () => void;
   onActivate: () => void;
 }
 
-function ShowcaseCard({ deck, texture, offset, entering, onFocus, onActivate }: ShowcaseCardProps) {
+function ShowcaseCard({ deck, texture, offsetRef, entering, onFocus, onActivate }: ShowcaseCardProps) {
   const groupRef = useRef<THREE.Group>(null);
+  const glowRef = useRef<THREE.Mesh>(null);
   const profile = useRenderProfile();
   const isMobile = useMediaQuery('(max-width: 720px)');
   const hoveredRef = useRef(false);
-  const active = offset === 0;
 
   const aspect = useMemo(() => {
     const img = texture.image as { width?: number; height?: number } | undefined;
     if (img?.width && img?.height) return img.width / img.height;
     return 1 / 1.75;
   }, [texture]);
-  const width = CARD_HEIGHT * aspect;
-  const faceGeo = useMemo(() => getFaceGeometry(width), [width]);
-  const coreGeo = useMemo(() => getCoreGeometry(width), [width]);
+  const faceGeo = useMemo(() => getFaceGeometry(1.5 * aspect), [aspect]);
+  const coreGeo = useMemo(() => getCoreGeometry(1.5 * aspect), [aspect]);
   const glowTexture = useMemo(() => getGlowTexture(), []);
-
   const material = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
@@ -75,27 +84,13 @@ function ShowcaseCard({ deck, texture, offset, entering, onFocus, onActivate }: 
         roughness: 0.52,
         metalness: 0.1,
         emissive: new THREE.Color(deck.accent),
-        emissiveIntensity: active ? 0.12 : 0.02,
+        emissiveIntensity: 0.03,
       }),
-    [texture, deck.accent, active],
+    [texture, deck.accent],
   );
 
-  useEffect(
-    () => () => {
-      material.dispose();
-    },
-    [material],
-  );
-
-  const scratch = useMemo(
-    () => ({
-      pos: new THREE.Vector3(),
-      rot: new THREE.Euler(),
-      color: new THREE.Color(),
-    }),
-    [],
-  );
-
+  useEffect(() => () => material.dispose(), [material]);
+  const scratch = useMemo(() => ({ pos: new THREE.Vector3(), rot: new THREE.Euler(), color: new THREE.Color() }), []);
   const enterStartRef = useRef(0);
   useEffect(() => {
     if (entering) enterStartRef.current = performance.now();
@@ -105,34 +100,35 @@ function ShowcaseCard({ deck, texture, offset, entering, onFocus, onActivate }: 
     const group = groupRef.current;
     if (!group) return;
     const dt = Math.min(delta, 0.05);
+    const offset = offsetRef.current;
+    const distance = Math.abs(offset);
+    const focus = Math.pow(Math.max(0, 1 - distance), 1.4);
     const t = state.clock.elapsedTime * profile.ambientMotion;
-    const abs = isMobile && Math.abs(offset) > 1 ? 1000 : Math.abs(offset);
 
+    // 连续插值所有视觉参数，切换时不再交换槽位或突然卸载光圈。
     const targetX = offset * 2.22;
-    let targetY = active ? 0.54 : 0.16 - abs * 0.14;
-    let targetZ = active ? 1.25 : 0.35 - abs * 0.72;
+    let targetY = 0.16 + focus * 0.38 - distance * 0.14;
+    let targetZ = 0.35 + focus * 0.9 - distance * 0.72;
     let targetRotY = -offset * 0.34;
     const targetRotZ = offset * 0.03;
-    let targetScale = active ? 1.22 : 0.9 - abs * 0.045;
+    let targetScale = 0.9 + focus * 0.32 - distance * 0.045;
 
-    if (active) {
-      targetY += Math.sin(t * 0.9) * 0.045;
-      targetRotY += Math.sin(t * 0.45) * 0.035;
-      if (hoveredRef.current && !entering) {
-        targetY += 0.08;
-        targetZ += 0.18;
-        targetScale *= 1.045;
-      }
-      if (entering && enterStartRef.current > 0) {
-        const progress = clamp((performance.now() - enterStartRef.current) / (640 * profile.durationScale));
-        const e = progress * progress;
-        targetZ += e * 4.4;
-        targetScale += e * 0.9;
-        targetY *= 1 - e * 0.5;
-      }
+    targetY += Math.sin(t * 0.9) * 0.045 * focus;
+    targetRotY += Math.sin(t * 0.45) * 0.035 * focus;
+    if (hoveredRef.current && !entering) {
+      targetY += 0.08 * focus;
+      targetZ += 0.18 * focus;
+      targetScale *= 1 + 0.045 * focus;
+    }
+    if (entering && focus > 0.95 && enterStartRef.current > 0) {
+      const progress = clamp((performance.now() - enterStartRef.current) / (640 * profile.durationScale));
+      const e = progress * progress;
+      targetZ += e * 4.4;
+      targetScale += e * 0.9;
+      targetY *= 1 - e * 0.5;
     }
 
-    const lambda = active && entering ? 9 : active ? 4.8 : 4.2;
+    const lambda = (entering ? 10 : 16) / profile.durationScale;
     scratch.pos.set(targetX, targetY, targetZ);
     scratch.rot.set(0, targetRotY, targetRotZ);
     group.position.x = THREE.MathUtils.damp(group.position.x, scratch.pos.x, lambda, dt);
@@ -141,15 +137,20 @@ function ShowcaseCard({ deck, texture, offset, entering, onFocus, onActivate }: 
     group.rotation.x = THREE.MathUtils.damp(group.rotation.x, scratch.rot.x, lambda, dt);
     group.rotation.y = THREE.MathUtils.damp(group.rotation.y, scratch.rot.y, lambda, dt);
     group.rotation.z = THREE.MathUtils.damp(group.rotation.z, scratch.rot.z, lambda, dt);
-    const nextScale = THREE.MathUtils.damp(group.scale.x, targetScale, lambda, dt);
-    group.scale.setScalar(nextScale);
+    group.scale.setScalar(THREE.MathUtils.damp(group.scale.x, targetScale, lambda, dt));
 
-    // Brightness falls off with distance from the focused deck.
-    const shade = active ? 1 : abs === 1 ? 0.62 : 0.4;
-    scratch.color.setScalar(shade);
+    const opacity =
+      isMobile && distance > 1.2 ? Math.max(0, 1.85 - distance) * 0.35 : Math.max(0.35, 1 - distance * 0.22);
+    material.transparent = opacity < 1;
+    material.opacity = THREE.MathUtils.damp(material.opacity, opacity, 8, dt);
+    scratch.color.setScalar(0.4 + focus * 0.6);
     material.color.lerp(scratch.color, 1 - Math.exp(-dt * 4.5));
-    const glowTarget = active ? (hoveredRef.current ? 0.26 : 0.13) : 0.02;
+    const glowTarget = focus * (hoveredRef.current ? 0.26 : 0.13) + 0.02 * (1 - focus);
     material.emissiveIntensity = THREE.MathUtils.damp(material.emissiveIntensity, glowTarget, 5, dt);
+    if (glowRef.current) {
+      const glowMaterial = glowRef.current.material as THREE.MeshBasicMaterial;
+      glowMaterial.opacity = THREE.MathUtils.damp(glowMaterial.opacity, focus * 0.85, 7, dt);
+    }
   });
 
   const handleOver = (event: { stopPropagation: () => void }) => {
@@ -166,10 +167,9 @@ function ShowcaseCard({ deck, texture, offset, entering, onFocus, onActivate }: 
     event.stopPropagation();
     hoveredRef.current = false;
     document.body.style.cursor = '';
-    if (active) onActivate();
+    if (Math.abs(offsetRef.current) < 0.14) onActivate();
     else onFocus();
   };
-
   useEffect(
     () => () => {
       document.body.style.cursor = '';
@@ -178,21 +178,19 @@ function ShowcaseCard({ deck, texture, offset, entering, onFocus, onActivate }: 
   );
 
   return (
-    <group ref={groupRef} position={[offset * 2.22, -0.1, 0]}>
-      {active && (
-        <mesh position={[0, 0, -0.12]} scale={[2.5, 3.2, 1]}>
-          <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial
-            map={glowTexture}
-            transparent
-            opacity={0.85}
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
-            fog={false}
-            toneMapped={false}
-          />
-        </mesh>
-      )}
+    <group ref={groupRef} position={[offsetRef.current * 2.22, 0.16, 0]}>
+      <mesh ref={glowRef} position={[0, 0, -0.12]} scale={[2.5, 3.2, 1]}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial
+          map={glowTexture}
+          transparent
+          opacity={0.85}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          fog={false}
+          toneMapped={false}
+        />
+      </mesh>
       <mesh geometry={coreGeo} material={CARD_EDGE_MATERIAL} />
       <mesh geometry={faceGeo} material={material} position-z={CARD_THICKNESS / 2 + 0.001} />
       <mesh geometry={faceGeo} material={material} position-z={-(CARD_THICKNESS / 2 + 0.001)} rotation-y={Math.PI} />
@@ -210,24 +208,50 @@ function ShowcaseCard({ deck, texture, offset, entering, onFocus, onActivate }: 
   );
 }
 
-export function DeckSelectScene() {
+interface DeckSelectSceneProps {
+  onCoversReady?: () => void;
+  onCoversError?: () => void;
+  coverReloadToken?: number;
+}
+
+export function DeckSelectScene({ onCoversReady, onCoversError, coverReloadToken = 0 }: DeckSelectSceneProps) {
   const activeDeckId = useReadingStore((state) => state.activeDeckId);
   const enteringDeck = useReadingStore((state) => state.enteringDeck);
   const setActiveDeck = useReadingStore((state) => state.setActiveDeck);
   const requestEnterDeck = useReadingStore((state) => state.requestEnterDeck);
   const enterDeck = useReadingStore((state) => state.enterDeck);
-  const textures = useCoverTextures();
+  const profile = useRenderProfile();
+  const coverAssets = useCoverTextures(coverReloadToken);
   const activeIndex = Math.max(
     0,
     DECKS.findIndex((deck) => deck.id === activeDeckId),
   );
-  const profile = useRenderProfile();
+  const focusRef = useRef(activeIndex - Math.floor(DECKS.length / 2));
+  const offsetsRef = useRef(
+    DECKS.map((deck, index) => ({
+      id: deck.id,
+      offset: { current: carouselOffset(index, focusRef.current, DECKS.length) },
+    })),
+  );
+
+  useEffect(() => {
+    if (coverAssets.ready) onCoversReady?.();
+    if (coverAssets.error) onCoversError?.();
+  }, [coverAssets.ready, coverAssets.error, onCoversReady, onCoversError]);
 
   useEffect(() => {
     if (!enteringDeck) return;
-    const timeout = window.setTimeout(() => enterDeck(activeDeckId), 640 * profile.durationScale);
+    const timeout = window.setTimeout(() => enterDeck(activeDeckId), 850 * profile.durationScale);
     return () => window.clearTimeout(timeout);
   }, [enteringDeck, activeDeckId, enterDeck, profile.durationScale]);
+
+  useFrame((_state, delta) => {
+    const dt = profile.reducedMotion ? 0.1 : delta;
+    focusRef.current = stepCarouselPosition(focusRef.current, activeIndex, DECKS.length, dt);
+    for (let index = 0; index < offsetsRef.current.length; index += 1) {
+      offsetsRef.current[index].offset.current = carouselOffset(index, focusRef.current, DECKS.length);
+    }
+  });
 
   return (
     <>
@@ -236,16 +260,15 @@ export function DeckSelectScene() {
       <DustField count={300} size={0.06} opacity={0.5} />
       <DustField count={140} area={[12, 8, 6]} size={0.03} opacity={0.35} speed={0.6} center={[0, 0.4, 1]} />
       {DECKS.map((deck, index) => {
-        const texture = textures[deck.id];
+        const texture = coverAssets.textures[deck.id];
         if (!texture) return null;
-        const offset = circularOffset(index, activeIndex, DECKS.length);
         return (
           <ShowcaseCard
             key={deck.id}
             deck={deck}
             texture={texture}
-            offset={offset}
-            entering={enteringDeck && offset === 0}
+            offsetRef={offsetsRef.current[index].offset}
+            entering={enteringDeck && deck.id === activeDeckId}
             onFocus={() => setActiveDeck(deck.id)}
             onActivate={() => requestEnterDeck(deck.id)}
           />

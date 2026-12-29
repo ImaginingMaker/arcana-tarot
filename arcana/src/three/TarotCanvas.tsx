@@ -26,9 +26,29 @@ function ScenePlaceholder() {
   );
 }
 
-function SceneRouter({ deck, textures }: { deck: DeckDefinition | null; textures: DeckTextures | null }) {
+function SceneRouter({
+  deck,
+  textures,
+  onCoversReady,
+  onCoversError,
+  coverReloadToken,
+}: {
+  deck: DeckDefinition | null;
+  textures: DeckTextures | null;
+  onCoversReady?: () => void;
+  onCoversError?: () => void;
+  coverReloadToken?: number;
+}) {
   const phase = useReadingStore((state) => state.phase);
-  if (phase === 'deck-select') return <DeckSelectScene />;
+  if (phase === 'deck-select') {
+    return (
+      <DeckSelectScene
+        onCoversReady={onCoversReady}
+        onCoversError={onCoversError}
+        coverReloadToken={coverReloadToken}
+      />
+    );
+  }
   if (deck && textures) return <ReadingScene deck={deck} textures={textures} />;
   return <ScenePlaceholder />;
 }
@@ -37,9 +57,19 @@ interface TarotCanvasProps {
   deck: DeckDefinition | null;
   textures: DeckTextures | null;
   fallback?: ReactNode;
+  onCoversReady?: () => void;
+  onCoversError?: () => void;
+  coverReloadToken?: number;
 }
 
-export function TarotCanvas({ deck, textures, fallback }: TarotCanvasProps) {
+export function TarotCanvas({
+  deck,
+  textures,
+  fallback,
+  onCoversReady,
+  onCoversError,
+  coverReloadToken,
+}: TarotCanvasProps) {
   const preferences = useMotionPreferences();
   const { paused, ...profile } = preferences;
 
@@ -60,7 +90,13 @@ export function TarotCanvas({ deck, textures, fallback }: TarotCanvasProps) {
         <RenderProfileContext.Provider value={profile}>
           <color attach="background" args={['#080605']} />
           <fog attach="fog" args={['#080605', 12, 28]} />
-          <SceneRouter deck={deck} textures={textures} />
+          <SceneRouter
+            deck={deck}
+            textures={textures}
+            onCoversReady={onCoversReady}
+            onCoversError={onCoversError}
+            coverReloadToken={coverReloadToken}
+          />
           <PostFX enabled={profile.bloom} />
         </RenderProfileContext.Provider>
       </Canvas>
