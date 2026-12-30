@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MEANINGS, getDeck } from '../../data/decks';
+import { getDeck, MEANINGS } from '../../data/decks';
 import { useReadingStore } from '../../store/useReadingStore';
 import { resetReadingStore, seedReadingState } from '../../test/helpers';
 import { RevealOverlay } from './RevealOverlay';

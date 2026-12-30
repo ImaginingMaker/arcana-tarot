@@ -2,9 +2,9 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REVEAL_DELAY_MS, SHUFFLE_DURATION } from '../../config';
 import { getDeck } from '../../data/decks';
+import type { DeckAssetState } from '../../hooks/useDeckAssets';
 import { useReadingStore } from '../../store/useReadingStore';
 import { resetReadingStore, seedReadingState } from '../../test/helpers';
-import type { DeckAssetState } from '../../hooks/useDeckAssets';
 import { DrawOverlay } from './DrawOverlay';
 import { LoadingCurtain } from './LoadingCurtain';
 import { BrandMark, CornerMarks } from './Ornaments';
@@ -95,13 +95,24 @@ describe('DrawOverlay', () => {
     expect(useReadingStore.getState().phase).toBe('reveal');
   });
 
-  it('WebGL 不可用时仅用牌背选择，仍可抽取指定牌', () => {
-    seedReadingState({ phase: 'draw', deckId: deck.id, spreadId: 'single', deckOrder: allCardIds });
+  it('WebGL 不可用时按洗牌后的剩余顺序展示并抽取指定牌', () => {
+    const first = deck.cards[17];
+    const second = deck.cards[42];
+    seedReadingState({
+      phase: 'draw',
+      deckId: deck.id,
+      spreadId: 'three',
+      deckOrder: [deck.cards[3].id, second.id, first.id],
+      drawn: [{ cardId: deck.cards[3].id, reversed: false }],
+    });
     render(<DrawOverlay deck={deck} staticDeck />);
     const pick = screen.getByRole('button', { name: '选择第 1 张牌背' });
+    const other = screen.getByRole('button', { name: '选择第 2 张牌背' });
+    expect(pick).not.toBe(other);
+    expect(pick.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(pick.querySelector('img')?.getAttribute('src')).toBe(deck.back);
     fireEvent.click(pick);
-    expect(useReadingStore.getState().drawn[0]?.cardId).toBe(deck.cards[0].id);
+    expect(useReadingStore.getState().drawn.map((item) => item.cardId)).toEqual([deck.cards[3].id, second.id]);
   });
 
   it('supports the single-card spread', () => {
@@ -124,7 +135,7 @@ describe('LoadingCurtain', () => {
   };
 
   it('shows progress while textures are waking up', () => {
-    const { container } = render(<LoadingCurtain deck={deck} assets={base} />);
+    const { container } = render(<LoadingCurtain deck={deck} assets={base} onBack={vi.fn()} />);
     expect(screen.getByText('正在唤醒牌组')).toBeTruthy();
     expect(screen.getByText('莱德-韦特塔罗')).toBeTruthy();
     expect(screen.getByText(/42% · 78 张古牌正在归位/)).toBeTruthy();
@@ -135,17 +146,28 @@ describe('LoadingCurtain', () => {
 
   it('fades out once ready and reports errors', () => {
     const { container, rerender } = render(
-      <LoadingCurtain deck={deck} assets={{ ...base, status: 'ready', progress: 1 }} />,
+      <LoadingCurtain deck={deck} assets={{ ...base, status: 'ready', progress: 1 }} onBack={vi.fn()} />,
     );
     expect(container.querySelector('.curtain')?.className).toContain('is-hidden');
     expect(screen.getByText(/100% · 78 张古牌正在归位/)).toBeTruthy();
 
     const retry = vi.fn();
-    rerender(<LoadingCurtain deck={deck} assets={{ ...base, status: 'error', progress: 0, retry }} />);
+    const onBack = vi.fn();
+    rerender(<LoadingCurtain deck={deck} assets={{ ...base, status: 'error', progress: 0, retry }} onBack={onBack} />);
     expect(container.querySelector('.curtain')?.className).not.toContain('is-hidden');
     expect(screen.getByText('牌面加载失败，请检查网络后重试')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '重新加载牌面' }));
     expect(retry).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: '返回牌组' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('不可恢复的加载错误仍提供退出入口', () => {
+    const onBack = vi.fn();
+    render(<LoadingCurtain deck={deck} assets={{ ...base, status: 'error', progress: 0 }} onBack={onBack} />);
+    expect(screen.queryByRole('button', { name: '重新加载牌面' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '返回牌组' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 });
 

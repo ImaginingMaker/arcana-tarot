@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetReadingStore } from './test/helpers';
-import { useReadingStore } from './store/useReadingStore';
+import { useEffect } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import { useReadingStore } from './store/useReadingStore';
+import { resetReadingStore } from './test/helpers';
 
 vi.mock('./three/TarotCanvas', () => {
   function MockTarotCanvas({ onCoversReady }: { onCoversReady?: () => void }) {
@@ -22,6 +22,7 @@ vi.mock('./hooks/useDeckAssets', () => ({
 }));
 
 beforeEach(resetReadingStore);
+afterEach(() => vi.useRealTimers());
 
 describe('App', () => {
   it('renders the selector and handles keyboard navigation', async () => {
@@ -45,6 +46,31 @@ describe('App', () => {
     fireEvent.keyDown(window, { key: 'Enter' });
     expect(useReadingStore.getState().enteringDeck).toBe(true);
     expect(screen.getByRole('button', { name: /正在步入/ })).toBeTruthy();
+  });
+
+  it('保留获得焦点按钮的原生 Enter 行为', async () => {
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId('startup-gate').className).toContain('is-hidden'));
+    const button = screen.getByRole('button', { name: /步入此牌组/ });
+    button.focus();
+    fireEvent.keyDown(button, { key: 'Enter' });
+    expect(useReadingStore.getState().enteringDeck).toBe(false);
+
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(useReadingStore.getState().enteringDeck).toBe(true);
+  });
+
+  it('Canvas 直接降级且未触发错误边界时仍能进入提问', async () => {
+    vi.useFakeTimers();
+    render(<App />);
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    fireEvent.click(screen.getByRole('button', { name: /步入此牌组/ }));
+    expect(useReadingStore.getState().enteringDeck).toBe(true);
+    act(() => vi.advanceTimersByTime(1599));
+    expect(useReadingStore.getState().phase).toBe('deck-select');
+    act(() => vi.advanceTimersByTime(1));
+    expect(useReadingStore.getState().phase).toBe('question');
+    expect(useReadingStore.getState().enteringDeck).toBe(false);
   });
 
   it('routes through question, shuffle, draw and reveal phases', async () => {

@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { SPREADS } from '../../data/spreads';
-import { useReadingStore } from '../../store/useReadingStore';
 import { clamp, easeOutQuint } from '../../lib/math';
+import { useReadingStore } from '../../store/useReadingStore';
 import { getDotTexture } from '../proceduralTextures';
 import { useRenderProfile } from '../RenderProfileContext';
 
@@ -102,6 +102,12 @@ export function SparkBursts() {
   const serialRef = useRef(0);
 
   useEffect(() => {
+    // 未渲染的 Burst 永远不会回调完成，减少动态效果时也不保留历史队列。
+    if (profile.reducedMotion) {
+      prevCountRef.current = drawn.length;
+      setBursts((previous) => (previous.length ? [] : previous));
+      return;
+    }
     if (phase === 'question' || phase === 'shuffle') {
       prevCountRef.current = 0;
       setBursts([]);
@@ -118,7 +124,7 @@ export function SparkBursts() {
       prevCountRef.current = drawn.length;
       if (next.length) setBursts((prev) => [...prev, ...next]);
     }
-  }, [drawn, phase, spreadId]);
+  }, [drawn, phase, spreadId, profile.reducedMotion]);
 
   if (profile.reducedMotion) return null;
 

@@ -8,7 +8,7 @@ export function useDeckSwipe(enabled: boolean, onPrevious: () => void, onNext: (
     if (!enabled) return;
     const threshold = 52;
     const down = (event: PointerEvent) => {
-      if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      if (!event.isPrimary || event.pointerType === 'mouse') return;
       const target = event.target;
       if (target instanceof Element && target.closest('button, input, textarea, a')) return;
       origin.current = { x: event.clientX, y: event.clientY };

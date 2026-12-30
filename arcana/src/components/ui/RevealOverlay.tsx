@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getCardMeaning } from '../../data/decks';
 import { SPREADS } from '../../data/spreads';
-import { useMediaQuery, matchesMedia } from '../../hooks/useMediaQuery';
+import { matchesMedia, useMediaQuery } from '../../hooks/useMediaQuery';
 import { useReadingStore } from '../../store/useReadingStore';
 import type { DeckDefinition, TarotCard } from '../../types/tarot';
 import { CornerMarks } from './Ornaments';
@@ -90,6 +90,7 @@ export function RevealOverlay({ deck, failedCards = [], onRetryCard }: RevealOve
   const [expanded, setExpanded] = useState(() => !matchesMedia('(max-width: 720px)'));
   const [focusedCardId, setFocusedCardId] = useState<string | null>(null);
   const closeFocusButtonRef = useRef<HTMLButtonElement>(null);
+  const focusDialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const spread = SPREADS[spreadId];
   const disclaimer = disclaimerFor(deck);
@@ -103,6 +104,25 @@ export function RevealOverlay({ deck, failedCards = [], onRetryCard }: RevealOve
     closeFocusButtonRef.current?.focus({ preventScroll: true });
     const close = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setFocusedCardId(null);
+      if (event.key !== 'Tab') return;
+      const focusable = Array.from(
+        focusDialogRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]):not([tabindex="-1"]), a[href], [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      );
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      if (
+        event.shiftKey &&
+        (document.activeElement === first || !focusDialogRef.current?.contains(document.activeElement))
+      ) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', close);
     return () => {
@@ -205,11 +225,18 @@ export function RevealOverlay({ deck, failedCards = [], onRetryCard }: RevealOve
       </aside>
 
       {focusedCard ? (
-        <div className="card-focus" role="dialog" aria-modal="true" aria-label={`${focusedCard.name}牌面`}>
+        <div
+          ref={focusDialogRef}
+          className="card-focus"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${focusedCard.name}牌面`}
+        >
           <button
             type="button"
             className="card-focus__backdrop"
             aria-label="关闭牌面"
+            tabIndex={-1}
             onClick={() => setFocusedCardId(null)}
           />
           <div className="card-focus__content">

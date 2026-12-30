@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DeckDefinition } from '../types/tarot';
 import type * as THREE from 'three';
 import type { DeckTextures, TextureRequest } from '../three/textures';
+import type { DeckDefinition } from '../types/tarot';
 
 export interface DeckAssetState {
   status: 'idle' | 'loading' | 'ready' | 'error';
@@ -33,9 +33,14 @@ export function useDeckAssets(deck: DeckDefinition | null, requestedCardIds: str
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 重试时重新获取已释放的牌背与牌面。
   useEffect(() => {
-    if (!deck || deck.back === null) {
+    if (!deck) {
       faceRequestsRef.current = [];
       setState(IDLE);
+      return;
+    }
+    if (deck.back === null) {
+      faceRequestsRef.current = [];
+      setState({ ...IDLE, status: 'error' });
       return;
     }
     let cancelled = false;
@@ -69,6 +74,32 @@ export function useDeckAssets(deck: DeckDefinition | null, requestedCardIds: str
     };
   }, [deck, attempt]);
 
+  // 清理上一轮抽到或请求失败的牌，避免同一牌组反复占卜时显存无限增长。
+  useEffect(() => {
+    const requestedIds = requestedKey ? requestedKey.split('\u0001') : [];
+    const requested = new Set(requestedIds);
+    const kept: FaceRequest[] = [];
+    for (const entry of faceRequestsRef.current) {
+      if (requested.has(entry.cardId)) kept.push(entry);
+      else {
+        entry.request?.release();
+        setState((previous) => ({
+          ...previous,
+          failedCards: previous.failedCards.filter((id) => id !== entry.cardId),
+          textures: previous.textures
+            ? {
+                ...previous.textures,
+                fronts: Object.fromEntries(
+                  Object.entries(previous.textures.fronts).filter(([id]) => id !== entry.cardId),
+                ),
+              }
+            : previous.textures,
+        }));
+      }
+    }
+    faceRequestsRef.current = kept;
+  }, [requestedKey]);
+
   const ensureCards = useCallback(
     (ids: string[]) => {
       if (!deck) return;
@@ -86,6 +117,8 @@ export function useDeckAssets(deck: DeckDefinition | null, requestedCardIds: str
           entry.request = request;
           if (!faceRequestsRef.current.includes(entry)) {
             request.release();
+            // 失效请求仍可能迟到失败；注册拒绝处理，避免未处理的 Promise 异常。
+            void request.ready.catch(() => undefined);
             return;
           }
           const texture = await request.ready;
@@ -102,6 +135,8 @@ export function useDeckAssets(deck: DeckDefinition | null, requestedCardIds: str
             };
           });
         })().catch((error: unknown) => {
+          // 切换牌组或清除旧牌阵后，迟到的失败不能污染当前牌面的错误状态。
+          if (!faceRequestsRef.current.includes(entry)) return;
           console.error(error);
           faceRequestsRef.current = faceRequestsRef.current.filter((candidate) => candidate !== entry);
           setState((previous) => ({
@@ -123,8 +158,8 @@ export function useDeckAssets(deck: DeckDefinition | null, requestedCardIds: str
     () => ({
       ...state,
       ensureCards,
-      retry: state.status === 'error' ? retry : undefined,
+      retry: state.status === 'error' && deck?.back ? retry : undefined,
     }),
-    [state, ensureCards, retry],
+    [state, ensureCards, retry, deck?.back],
   );
 }

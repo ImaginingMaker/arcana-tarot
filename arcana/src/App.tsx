@@ -1,21 +1,22 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { DECKS, getDeck } from './data/decks';
-import { useReadingStore } from './store/useReadingStore';
-import { useDeckAssets } from './hooks/useDeckAssets';
 import { SceneErrorBoundary, SceneFallback } from './components/ui/SceneFallback';
-import { useMediaQuery } from './hooks/useMediaQuery';
-import { SHUFFLE_DURATION } from './config';
-import { useStartupAssets } from './hooks/useStartupAssets';
 import { StartupGate } from './components/ui/StartupGate';
+import { SHUFFLE_DURATION } from './config';
+import { DECKS, getDeck } from './data/decks';
+import { useDeckAssets } from './hooks/useDeckAssets';
+import { useMediaQuery } from './hooks/useMediaQuery';
+import { useStartupAssets } from './hooks/useStartupAssets';
+import { useReadingStore } from './store/useReadingStore';
 
 const TarotCanvas = lazy(() => import('./three/TarotCanvas').then((module) => ({ default: module.TarotCanvas })));
-import { BrandMark } from './components/ui/Ornaments';
+
 import { DeckSelectOverlay } from './components/ui/DeckSelectOverlay';
-import { QuestionOverlay } from './components/ui/QuestionOverlay';
-import { ShuffleOverlay } from './components/ui/ShuffleOverlay';
 import { DrawOverlay } from './components/ui/DrawOverlay';
-import { RevealOverlay } from './components/ui/RevealOverlay';
 import { LoadingCurtain } from './components/ui/LoadingCurtain';
+import { BrandMark } from './components/ui/Ornaments';
+import { QuestionOverlay } from './components/ui/QuestionOverlay';
+import { RevealOverlay } from './components/ui/RevealOverlay';
+import { ShuffleOverlay } from './components/ui/ShuffleOverlay';
 import { TransitionVeil } from './components/ui/TransitionVeil';
 import { useDeckSwipe } from './hooks/useDeckSwipe';
 
@@ -79,10 +80,12 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (!sceneUnavailable || phase !== 'deck-select' || !enteringDeck) return;
-    const timeout = window.setTimeout(() => enterDeck(activeDeckId), 50);
+    if (phase !== 'deck-select' || !enteringDeck) return;
+    // Canvas 的能力探测降级不会进入错误边界，保留兜底计时，不能锁死在「正在步入」。
+    const duration = sceneUnavailable || reducedMotion ? 50 : 1600;
+    const timeout = window.setTimeout(() => enterDeck(activeDeckId), duration);
     return () => window.clearTimeout(timeout);
-  }, [sceneUnavailable, phase, enteringDeck, activeDeckId, enterDeck]);
+  }, [sceneUnavailable, phase, enteringDeck, activeDeckId, enterDeck, reducedMotion]);
 
   useEffect(() => {
     if (!sceneUnavailable || phase !== 'shuffle') return;
@@ -96,7 +99,12 @@ export default function App() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (enteringDeck) return;
       const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      // 保留按钮原生 Enter 操作，只有页面背景/画布获得焦点时才代办「步入」。
+      if (
+        target instanceof Element &&
+        target.closest('button, a, input, textarea, select, [role="tab"], [contenteditable="true"]')
+      )
+        return;
       const index = Math.max(
         0,
         DECKS.findIndex((item) => item.id === activeDeckId),
@@ -174,7 +182,7 @@ export default function App() {
         />
       )}
 
-      {deck && <LoadingCurtain deck={deck} assets={assets} />}
+      {deck && <LoadingCurtain deck={deck} assets={assets} onBack={backToDecks} />}
       <StartupGate
         assets={startupAssets}
         ready={startupAssets.status === 'ready' && sceneReady}

@@ -1,19 +1,19 @@
-import type { ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
+import type { ReactNode } from 'react';
 import * as THREE from 'three';
-import type { DeckDefinition } from '../types/tarot';
-import type { DeckTextures } from './textures';
-import { configureTextureQuality } from './textures';
 import { useMotionPreferences } from '../hooks/useMotionPreferences';
-import { RenderProfileContext } from './RenderProfileContext';
 import { useReadingStore } from '../store/useReadingStore';
-import { DeckSelectScene } from './scenes/DeckSelectScene';
-import { ReadingScene } from './scenes/ReadingScene';
+import type { DeckDefinition } from '../types/tarot';
+import { CameraRig } from './CameraRig';
 import { Astrolabe } from './environment/Astrolabe';
 import { DustField } from './environment/DustField';
 import { SceneLights } from './environment/SceneLights';
-import { CameraRig } from './CameraRig';
 import { PostFX } from './PostFX';
+import { RenderProfileContext } from './RenderProfileContext';
+import { DeckSelectScene } from './scenes/DeckSelectScene';
+import { ReadingScene } from './scenes/ReadingScene';
+import type { DeckTextures } from './textures';
+import { configureTextureQuality } from './textures';
 
 function ScenePlaceholder() {
   return (
@@ -79,7 +79,7 @@ export function TarotCanvas({
         fallback={fallback}
         frameloop={paused ? 'never' : 'always'}
         dpr={[1, profile.dpr]}
-        gl={{ antialias: !profile.compact, alpha: false, powerPreference: 'high-performance' }}
+        gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
         camera={{ fov: 40, near: 0.1, far: 80, position: [0, 0.5, 9.4] }}
         onCreated={({ gl }) => {
           configureTextureQuality(gl);

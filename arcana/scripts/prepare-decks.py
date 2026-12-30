@@ -13,7 +13,7 @@ Meanings (Chinese):
   - 引用/tarot-archive/tarot-data.js (78 张中文字义, converted via node)
 
 Outputs:
-  - public/decks/<deck>/cards/<cardId>.webp (height 1400, WebP q82)
+  - public/decks/<deck>/cards/<cardId>.webp (height up to 1862, WebP q90)
   - public/decks/<deck>/cover.webp
   - public/decks/<deck>/back.webp (when an authentic back exists)
   - src/data/deckCards.generated.json
@@ -37,8 +37,8 @@ MEANINGS_JS = WORKSPACE / "引用" / "tarot-archive" / "tarot-data.js"
 
 PUBLIC_DECKS = PROJECT / "public" / "decks"
 DATA_DIR = PROJECT / "src" / "data"
-TARGET_HEIGHT = 1400
-WEBP_QUALITY = 82
+TARGET_HEIGHT = 1862
+WEBP_QUALITY = 90
 
 SUIT_PREFIX = {"Cups": "cups", "Wands": "wands", "Swords": "swords", "Pents": "pentacles"}
 RANK_NAMES = {1: "01", 2: "02", 3: "03", 4: "04", 5: "05", 6: "06", 7: "07", 8: "08", 9: "09", 10: "10",
@@ -132,15 +132,7 @@ def convert(src: Path, dst: Path) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     with Image.open(src) as im:
         w, h = im.size
-        expected_height = min(h, TARGET_HEIGHT)
-        if dst.exists() and dst.stat().st_mtime >= src.stat().st_mtime:
-            # 不仅看时间戳，也确认尺寸与当前目标高度一致，修改清晰度后能自动重生成。
-            try:
-                with Image.open(dst) as existing:
-                    if existing.height == expected_height:
-                        return
-            except Exception:
-                pass
+        # 始终从原始扫描编码，保证调整尺寸或质量后低清源片也会重新生成。
         rgb = im.convert("RGB")
         if h > TARGET_HEIGHT:
             nw = round(w * TARGET_HEIGHT / h)

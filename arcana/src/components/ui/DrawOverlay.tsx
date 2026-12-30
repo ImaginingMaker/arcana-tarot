@@ -1,19 +1,29 @@
-import { useEffect } from 'react';
-import { SPREADS } from '../../data/spreads';
+import { useEffect, useMemo } from 'react';
 import { REVEAL_DELAY_MS } from '../../config';
-import { useReadingStore } from '../../store/useReadingStore';
+import { SPREADS } from '../../data/spreads';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { useReadingStore } from '../../store/useReadingStore';
 import type { DeckDefinition } from '../../types/tarot';
 
 export function DrawOverlay({ deck, staticDeck = false }: { deck: DeckDefinition; staticDeck?: boolean }) {
   const spreadId = useReadingStore((state) => state.spreadId);
   const drawn = useReadingStore((state) => state.drawn);
+  const deckOrder = useReadingStore((state) => state.deckOrder);
   const drawRandom = useReadingStore((state) => state.drawRandom);
   const drawCard = useReadingStore((state) => state.drawCard);
   const reveal = useReadingStore((state) => state.reveal);
   const touchMode = useMediaQuery('(pointer: coarse)');
   const spread = SPREADS[spreadId];
   const complete = drawn.length >= spread.slots.length;
+  const availableCards = useMemo(() => {
+    const remaining = new Set(deckOrder);
+    for (const item of drawn) remaining.delete(item.cardId);
+    // 无 WebGL 时也必须按洗牌顺序展示牌背，点同一个位置不能固定命中原牌。
+    return [...remaining].flatMap((id) => {
+      const card = deck.cards.find((candidate) => candidate.id === id);
+      return card ? [card] : [];
+    });
+  }, [deck, deckOrder, drawn]);
 
   useEffect(() => {
     if (!complete) return;
@@ -45,15 +55,13 @@ export function DrawOverlay({ deck, staticDeck = false }: { deck: DeckDefinition
         <fieldset className="static-deck">
           <legend className="hint">3D 暂不可用 · 从下面任选一张心仪的牌</legend>
           <div className="static-deck__grid">
-            {deck.cards.map((card) => {
-              const selected = drawn.some((item) => item.cardId === card.id);
-              if (selected) return null;
+            {availableCards.map((card, index) => {
               return (
                 <button
                   key={card.id}
                   className="static-deck__card"
                   type="button"
-                  aria-label={`选择第 ${deck.cards.indexOf(card) + 1} 张牌背`}
+                  aria-label={`选择第 ${index + 1} 张牌背`}
                   onClick={() => drawCard(card.id)}
                 >
                   <img src={deck.back ?? deck.cover} alt="牌背" loading="lazy" decoding="async" />

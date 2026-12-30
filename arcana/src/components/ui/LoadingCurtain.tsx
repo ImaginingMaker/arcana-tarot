@@ -5,10 +5,11 @@ import { BrandMark } from './Ornaments';
 interface LoadingCurtainProps {
   deck: DeckDefinition;
   assets: DeckAssetState;
+  onBack: () => void;
 }
 
 /** Full-screen ceremonial loading curtain shown while the deck's card textures awaken. */
-export function LoadingCurtain({ deck, assets }: LoadingCurtainProps) {
+export function LoadingCurtain({ deck, assets, onBack }: LoadingCurtainProps) {
   const ready = assets.status === 'ready';
   const error = assets.status === 'error';
   const percent = Math.round(assets.progress * 100);
@@ -22,12 +23,23 @@ export function LoadingCurtain({ deck, assets }: LoadingCurtainProps) {
           <span style={{ width: `${percent}%` }} />
         </div>
         <p className="curtain__meta" role={error ? 'alert' : undefined}>
-          {error ? '牌面加载失败，请检查网络后重试' : `${percent}% · ${deck.cardCount} 张古牌正在归位`}
+          {error
+            ? assets.retry
+              ? '牌面加载失败，请检查网络后重试'
+              : '当前牌组无法启用，请返回选择其他牌组'
+            : `${percent}% · ${deck.cardCount} 张古牌正在归位`}
         </p>
-        {error && assets.retry ? (
-          <button type="button" className="btn btn--ghost btn--sm" onClick={assets.retry}>
-            重新加载牌面
-          </button>
+        {error ? (
+          <div className="curtain__actions">
+            {assets.retry ? (
+              <button type="button" className="btn btn--gold btn--sm" onClick={assets.retry}>
+                重新加载牌面
+              </button>
+            ) : null}
+            <button type="button" className="btn btn--ghost btn--sm" onClick={onBack}>
+              返回牌组
+            </button>
+          </div>
         ) : null}
       </div>
     </div>

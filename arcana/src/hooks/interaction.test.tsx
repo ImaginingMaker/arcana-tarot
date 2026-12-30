@@ -1,8 +1,8 @@
 import { act, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RevealOverlay } from '../components/ui/RevealOverlay';
 import { getDeck } from '../data/decks';
 import { resetReadingStore, seedReadingState } from '../test/helpers';
-import { RevealOverlay } from '../components/ui/RevealOverlay';
 import { useDeckSwipe } from './useDeckSwipe';
 import { useMediaQuery } from './useMediaQuery';
 import { useMotionPreferences } from './useMotionPreferences';
@@ -68,12 +68,12 @@ describe('useMediaQuery', () => {
 });
 
 describe('useMotionPreferences', () => {
-  it('移动设备采用 2x DPR 画布、较低粒子并关闭 Bloom', () => {
+  it('移动设备采用 2.5x DPR 画布、较低粒子并关闭 Bloom', () => {
     mockMediaQuery(true);
     const { result } = renderHook(() => useMotionPreferences());
     expect(result.current.compact).toBe(true);
     expect(result.current.reducedMotion).toBe(true);
-    expect(result.current.dpr).toBe(2);
+    expect(result.current.dpr).toBe(2.5);
     expect(result.current.bloom).toBe(false);
     expect(result.current.ambientMotion).toBe(0);
     expect(result.current.durationScale).toBeLessThan(1);
@@ -117,6 +117,16 @@ describe('useDeckSwipe', () => {
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
+  it('桌面鼠标拖选不会触发切换', () => {
+    const onPrevious = vi.fn();
+    const onNext = vi.fn();
+    renderHook(() => useDeckSwipe(true, onPrevious, onNext));
+    window.dispatchEvent(new TestPointerEvent('pointerdown', { clientX: 200, clientY: 100, pointerType: 'mouse' }));
+    window.dispatchEvent(new TestPointerEvent('pointerup', { clientX: 80, clientY: 100, pointerType: 'mouse' }));
+    expect(onNext).not.toHaveBeenCalled();
+    expect(onPrevious).not.toHaveBeenCalled();
+  });
+
   it('不误触按钮、纵向滑动或画外区域', () => {
     document.body.innerHTML = '<button id="control">按钮</button>';
     const onPrevious = vi.fn();
@@ -157,12 +167,21 @@ describe('移动端解读抽屉与牌面查看', () => {
 
     act(() => screen.getByRole('button', { name: /展开解读/ }).click());
     expect(container.querySelector('.reveal')?.className).toContain('is-expanded');
-    act(() => screen.getByRole('button', { name: '查看圣杯王牌大图，逆位' }).click());
+    const trigger = screen.getByRole('button', { name: '查看圣杯王牌大图，逆位' });
+    trigger.focus();
+    act(() => trigger.click());
     const image = screen.getByRole('img', { name: '圣杯王牌 · 逆位' }) as HTMLImageElement;
     expect(image.className).toContain('is-reversed');
     expect(screen.getByRole('dialog')).toBeTruthy();
+    const close = screen.getByRole('button', { name: '关闭' });
+    expect(document.activeElement).toBe(close);
+    act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' })));
+    expect(document.activeElement).toBe(close);
+    act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true })));
+    expect(document.activeElement).toBe(close);
 
     act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+    expect(document.activeElement).toBe(trigger);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

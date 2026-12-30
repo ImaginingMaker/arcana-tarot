@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as THREE from 'three';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDeck } from '../data/decks';
 import type { DeckTextures } from '../three/textures';
 import type { DeckDefinition } from '../types/tarot';
@@ -35,6 +35,15 @@ describe('牌背阶段与失败重试', () => {
   it('无牌组时保持空闲', () => {
     const { result } = renderHook(() => useDeckAssets(null));
     expect(result.current).toMatchObject({ status: 'idle', textures: null, progress: 0 });
+    expect(mocks.acquireDeckShellTextures).not.toHaveBeenCalled();
+    expect(mocks.acquireTexture).not.toHaveBeenCalled();
+  });
+
+  it('缺少牌背时报告不可恢复错误，不会永久等待或发出无用请求', async () => {
+    const deck = { ...getDeck('rider-waite'), back: null };
+    const { result } = renderHook(() => useDeckAssets(deck));
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    expect(result.current.retry).toBeUndefined();
     expect(mocks.acquireDeckShellTextures).not.toHaveBeenCalled();
     expect(mocks.acquireTexture).not.toHaveBeenCalled();
   });
@@ -125,6 +134,41 @@ describe('按需正面图', () => {
     await waitFor(() => expect(result.current.textures?.fronts['major-00']).toBe(face));
     expect(result.current.failedCards).toEqual([]);
     expect(mocks.acquireTexture).toHaveBeenCalledTimes(2);
+  });
+
+  it('重新洗牌清空抽牌后释放旧正面纹理与失败状态', async () => {
+    const deck = getDeck('rider-waite');
+    const releases = [vi.fn(), vi.fn()];
+    mocks.acquireTexture.mockImplementation(() => ({ ready: Promise.resolve(face), release: releases.shift() }));
+    const { result, rerender } = renderHook(({ ids }: { ids: string[] }) => useDeckAssets(deck, ids), {
+      initialProps: { ids: ['major-00', 'cups-01'] },
+    });
+    await waitFor(() => expect(Object.keys(result.current.textures?.fronts ?? {})).toHaveLength(2));
+    rerender({ ids: [] });
+    await waitFor(() => expect(result.current.textures?.fronts).toEqual({}));
+    expect(result.current.failedCards).toEqual([]);
+    expect(releases).toHaveLength(0);
+  });
+
+  it('正面失败迟到且请求已失效时不会污染错误状态', async () => {
+    const deck = getDeck('rider-waite');
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const release = vi.fn();
+    let reject!: (error: Error) => void;
+    mocks.acquireTexture.mockReturnValueOnce({
+      ready: new Promise((_resolve, rejectPromise) => {
+        reject = rejectPromise;
+      }),
+      release,
+    });
+    const { result, rerender } = renderHook(({ ids }: { ids: string[] }) => useDeckAssets(deck, ids), {
+      initialProps: { ids: ['major-00'] },
+    });
+    rerender({ ids: [] });
+    await waitFor(() => expect(release).toHaveBeenCalledTimes(1));
+    await act(async () => reject(new Error('late failure')));
+    expect(result.current.failedCards).toEqual([]);
+    expect(result.current.textures?.fronts).toEqual({});
   });
 
   it('快速切换牌组后，迟到的正面请求不会写入新牌组并会释放引用', async () => {

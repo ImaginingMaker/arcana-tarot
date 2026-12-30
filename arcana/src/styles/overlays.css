@@ -906,6 +906,14 @@
   color: var(--muted);
 }
 
+.curtain__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
 .transition-veil {
   position: absolute;
   inset: 0;

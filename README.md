@@ -15,9 +15,9 @@
 - **3D 渲染**：自定义卡片几何、程序化星盘纹理、金色尘埃、Bloom 后处理、动态镜头与进牌动画。
 - **移动端优先**：触摸滑动切换牌组；解读抽屉默认折叠不遮挡牌阵；支持查看逆位牌大图；安全区适配；按设备降级 DPR / 粒子 / 后处理。
 - **首屏资源门控与懒加载**：首屏仅加载 5 张必要封面、字体与 3D 星盘，显示真实进度后才淡出；进入牌组只取共享牌背，抽中后按需加载对应正面；大图异步解码，失败可单张重试。
-- **移动端清晰度策略**：手机上 3D 画布以最高 2x DPR 渲染（不启用 Bloom），所有牌面与封面统一由 1086×1862 等原始扫描重采样为高度 1400px 的 WebP（q82，受原始扫描分辨率限制），3D 纹理与 HTML 大图共用同一高清源；5 张封面首屏常驻解码复用，其余正面牌图仅在抽中时请求。
+- **移动端清晰度策略**：手机上 3D 画布以最高 2.5x DPR 渲染，开启抗锯齿并关闭 Bloom；所有牌面与封面由 1086×1862 等原始扫描按原图上限输出为最高 1862px 高度的 WebP（q90，低清源片不强行放大），3D 纹理与 HTML 大图共用同一高清源；5 张封面首屏常驻解码复用，其余正面牌图仅在抽中时请求。
 - **无 WebGL 降级**：浏览器不支持 3D 时仍可通过 78 张牌背选择、抽牌并阅读完整解读。
-- **工程化**：TypeScript 严格模式、Vite 8、Vitest + Testing Library（20 个测试文件 / 134 个用例）、Biome 规范检查、一键 `npm run verify`。
+- **工程化**：TypeScript 严格模式、Vite 8、Vitest + Testing Library（21 个测试文件 / 142 个用例）、Biome 规范检查、一键 `npm run verify`。
 
 ## 技术栈
 
@@ -66,7 +66,7 @@ npm run prepare:decks  # 重新从 引用/ 素材生成牌图与中文牌义（�
 
 ### 塔罗牌面（Public Domain）
 
-牌面原始扫描均来自公有领域馆藏 / Wikimedia Commons，通过开源整理仓库 [mixvlad/TarotCards](https://github.com/mixvlad/TarotCards) 获取，并由 `scripts/prepare-decks.py` 统一转换为高度 1400px 的 WebP（q82，受原始扫描分辨率限制）。
+牌面原始扫描均来自公有领域馆藏 / Wikimedia Commons，通过开源整理仓库 [mixvlad/TarotCards](https://github.com/mixvlad/TarotCards) 获取，并由 `scripts/prepare-decks.py` 从原始扫描转换为最高 1862px 高度的 WebP（q90；低清源片保留原始尺寸，不强行放大）。
 
 | 牌组 | 目录 | 张数 | 历史来源 | 原始采集 | 许可 |
 | --- | --- | --- | --- | --- | --- |
