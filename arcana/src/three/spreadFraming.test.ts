@@ -1,6 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { SPREADS } from '../data/spreads';
+import type { SpreadFraming, SpreadViewport } from './spreadFraming';
 import { computeSpreadFraming, revealInsets, slotExtent, spreadBounds } from './spreadFraming';
+
+const FOV_DEG = 40;
+
+/** 按镜头参数把牌面平面上的世界坐标投到屏幕 CSS 像素。 */
+function projectScreen(x: number, y: number, framing: SpreadFraming, viewport: SpreadViewport) {
+  const tanV = Math.tan((FOV_DEG * Math.PI) / 360);
+  const aspect = viewport.width / viewport.height;
+  const halfHeight = framing.distance * tanV;
+  const halfWidth = halfHeight * aspect;
+  const ndcX = (x - framing.lookX) / halfWidth;
+  const ndcY = (y - framing.lookY) / halfHeight;
+  return {
+    x: (ndcX * 0.5 + 0.5) * viewport.width,
+    y: (0.5 - ndcY * 0.5) * viewport.height,
+  };
+}
 
 describe('spreadFraming', () => {
   it('旋转槽位的轴对齐包围盒会交换半宽高', () => {
@@ -28,18 +45,62 @@ describe('spreadFraming', () => {
     }
   });
 
-  it('按断点计算解读面板占位', () => {
+  it('按 CSS 断点与实际面板尺寸计算占位', () => {
     const desktop = revealInsets({ width: 1440, height: 900 });
-    expect(desktop.right).toBeGreaterThanOrEqual(442);
+    // 442 面板 + 43.2 右内边距 + 16 间距。
+    expect(desktop.right).toBeCloseTo(501.2, 5);
     expect(desktop.left).toBeLessThan(desktop.right);
 
+    // 1024px 仍是底部面板，1025px 起切回右侧面板。
+    const tabletEdge = revealInsets({ width: 1024, height: 800 });
+    expect(tabletEdge.right).toBe(24);
+    expect(tabletEdge.bottom).toBeCloseTo(800 * 0.58 + 12, 5);
+
+    const desktopEdge = revealInsets({ width: 1025, height: 800 });
+    expect(desktopEdge.right).toBeCloseTo(442 + 30.75 + 16, 5);
+
     const mobile = revealInsets({ width: 390, height: 844 });
-    expect(mobile.bottom).toBeGreaterThan(150);
-    expect(mobile.bottom).toBeLessThan(844 * 0.4);
+    expect(mobile.bottom).toBe(230);
+    expect(mobile.top).toBe(96);
+
+    const shortLandscape = revealInsets({ width: 667, height: 375 });
+    expect(shortLandscape.bottom).toBe(230);
+    expect(shortLandscape.top).toBe(75);
 
     const tablet = revealInsets({ width: 820, height: 1000 });
     expect(tablet.bottom).toBeGreaterThan(400);
     expect(tablet.bottom).toBeLessThan(1000);
+  });
+
+  it('1025–1099px 宽度下放大牌阵保持在右侧解读面板左侧', () => {
+    const spread = SPREADS.celtic;
+    const bounds = spreadBounds(spread.slots);
+    for (const width of [1025, 1050, 1099]) {
+      const viewport = { width, height: 800 };
+      const insets = revealInsets(viewport);
+      const framing = computeSpreadFraming({ slots: spread.slots, viewport, insets, fovDeg: FOV_DEG });
+      const sidePadding = Math.min(46, Math.max(22, width * 0.03));
+      const panelLeft = width - sidePadding - 442;
+      const rightEdge = projectScreen(bounds.centerX + bounds.width / 2, bounds.centerY, framing, viewport).x;
+      expect(rightEdge).toBeLessThan(panelLeft - 8);
+    }
+  });
+
+  it('移动端短横屏为折叠抽屉与牌位标签留出空间', () => {
+    const spread = SPREADS.celtic;
+    const bounds = spreadBounds(spread.slots);
+    for (const viewport of [
+      { width: 667, height: 375 },
+      { width: 568, height: 320 },
+    ]) {
+      const insets = revealInsets(viewport);
+      expect(insets.bottom).toBeGreaterThanOrEqual(230);
+      const framing = computeSpreadFraming({ slots: spread.slots, viewport, insets, fovDeg: FOV_DEG });
+      const bottomEdge = projectScreen(bounds.centerX, bounds.centerY - bounds.height / 2, framing, viewport).y;
+      // 折叠抽屉实测约 193px + .reveal 底部内边距 12px。
+      const panelTop = viewport.height - 12 - 193;
+      expect(bottomEdge + 14).toBeLessThan(panelTop);
+    }
   });
 
   it('放大镜头让牌阵完整落入可用区域并居中', () => {

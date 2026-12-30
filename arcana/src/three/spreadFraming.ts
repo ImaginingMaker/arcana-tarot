@@ -5,6 +5,19 @@ import { clamp } from '../lib/math';
 /** 牌面宽高比（1086×1862 原始扫描），与 CardMesh 读取的纹理比例基本一致。 */
 const CARD_ASPECT = 1086 / 1862;
 
+/** 与 `.reveal` 样式保持一致的桌面面板断点、宽度、右内边距与间距。 */
+const REVEAL_DESKTOP_BREAKPOINT = 1024;
+const REVEAL_PANEL_WIDTH = 442;
+const REVEAL_SIDE_PADDING_MIN = 22;
+const REVEAL_SIDE_PADDING_MAX = 46;
+const REVEAL_PANEL_GAP = 16;
+
+/**
+ * 移动端折叠抽屉高度由内容决定（切换条、标题、底部按钮与内边距，实测约 193px），
+ * 加上 `.reveal` 底部内边距 12px 与牌位标签下方预留 24px。
+ */
+const MOBILE_SHEET_BOTTOM_INSET = 230;
+
 export interface SpreadViewport {
   width: number;
   height: number;
@@ -71,17 +84,29 @@ export function spreadBounds(slots: SpreadSlot[]) {
 
 /**
  * 解读阶段放大牌阵时，为 UI 面板留出的可视区域：
- * - 桌面（≥1100px）：右侧 442px 解读面板与边距；
- * - 移动端（≤720px）：底部折叠抽屉（标题、切换与操作按钮）；
- * - 平板：底部解读面板（max-height: 58vh）。
+ * - 桌面（>1024px，与 `.reveal` 的 CSS 断点一致）：右侧 442px 解读面板、右内边距与间距；
+ * - 移动端（≤720px）：底部折叠抽屉（内容高度固定，另留牌位标签空间）；
+ * - 平板（721–1024px）：底部解读面板（max-height: 58vh）。
  */
 export function revealInsets(viewport: SpreadViewport): ViewportInsets {
   const { width, height } = viewport;
-  if (width >= 1100) {
-    return { top: 92, right: Math.min(504, width * 0.45), bottom: 56, left: 28 };
+  if (width > REVEAL_DESKTOP_BREAKPOINT) {
+    const sidePadding = clamp(width * 0.03, REVEAL_SIDE_PADDING_MIN, REVEAL_SIDE_PADDING_MAX);
+    return {
+      top: 92,
+      right: REVEAL_PANEL_WIDTH + sidePadding + REVEAL_PANEL_GAP,
+      bottom: 56,
+      left: 28,
+    };
   }
   if (width <= 720) {
-    return { top: 96, right: 12, bottom: Math.min(210, height * 0.34), left: 12 };
+    return {
+      // 矮横屏下收紧顶部留白，把更多空间让给牌阵。
+      top: Math.min(96, Math.max(72, height * 0.2)),
+      right: 12,
+      bottom: MOBILE_SHEET_BOTTOM_INSET,
+      left: 12,
+    };
   }
   return { top: 84, right: 24, bottom: Math.min(height * 0.58 + 12, height * 0.7), left: 24 };
 }
@@ -108,13 +133,14 @@ export function computeSpreadFraming({
   fovDeg,
   margin = 1.22,
   minDistance = 2.4,
-  maxDistance = 40,
+  maxDistance = 80,
 }: SpreadFramingOptions): SpreadFraming {
   const bounds = spreadBounds(slots);
   const width = Math.max(1, viewport.width);
   const height = Math.max(1, viewport.height);
-  const availWidth = Math.max(80, width - insets.left - insets.right);
-  const availHeight = Math.max(80, height - insets.top - insets.bottom);
+  // 矮视口下可用区域可能很小，保留最小 24px 避免除零，同时不再把区域撑大到侵入面板。
+  const availWidth = Math.max(24, width - insets.left - insets.right);
+  const availHeight = Math.max(24, height - insets.top - insets.bottom);
   const aspect = width / height;
   const tanV = Math.tan((fovDeg * Math.PI) / 360);
   const fitHeight = (bounds.height * margin * height) / (2 * tanV * availHeight);
