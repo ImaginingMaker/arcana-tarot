@@ -291,3 +291,41 @@ describe('reveal, redraw and reset actions', () => {
     expect(getState().phase).toBe('deck-select');
   });
 });
+
+describe('抽牌后的悬停状态', () => {
+  it('只接受当前牌阵内的牌，并能精确清除', () => {
+    expect(getState().setHoveredDrawnCard('major-00')).toBeUndefined();
+    expect(getState().hoveredDrawnCardId).toBeNull();
+
+    getState().enterDeck('rider-waite');
+    const order = (() => {
+      getState().beginShuffle();
+      return getState().deckOrder;
+    })();
+    getState().finishShuffle();
+    getState().drawCard(order[0]);
+
+    getState().setHoveredDrawnCard('major-00');
+    if (order[0] !== 'major-00') expect(getState().hoveredDrawnCardId).toBeNull();
+    getState().setHoveredDrawnCard(order[0]);
+    expect(getState().hoveredDrawnCardId).toBe(order[0]);
+
+    const other = order.find((id) => id !== order[0]) as string;
+    getState().clearHoveredDrawnCard(other);
+    expect(getState().hoveredDrawnCardId).toBe(order[0]);
+    getState().clearHoveredDrawnCard(order[0]);
+    expect(getState().hoveredDrawnCardId).toBeNull();
+  });
+
+  it('重新洗牌与返回牌组时清除悬停', () => {
+    getState().enterDeck('rider-waite');
+    getState().beginShuffle();
+    getState().finishShuffle();
+    getState().drawRandom();
+    const first = getState().drawn[0].cardId;
+    getState().setHoveredDrawnCard(first);
+    expect(getState().hoveredDrawnCardId).toBe(first);
+    getState().backToDecks();
+    expect(getState().hoveredDrawnCardId).toBeNull();
+  });
+});

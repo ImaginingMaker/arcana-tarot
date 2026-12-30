@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { SHUFFLE_STYLE_IDS } from '../data/shuffleStyles';
 import { SPREADS } from '../data/spreads';
-import { fanTransform, shuffleTransform, stackTransform } from './formations';
 import type { StackAnchor } from './formations';
+import { fanTransform, shuffleTransform, stackTransform } from './formations';
 
 const ANCHOR: StackAnchor = { x: -0.95, y: 0.05, z: 0.5, rx: 0.08, ry: -0.42, rz: 0.02 };
 const CENTER_ANCHOR: StackAnchor = { x: 0, y: 0.1, z: 0.35, rx: 0.06, ry: 0, rz: 0 };
@@ -115,5 +116,51 @@ describe('shuffleTransform', () => {
       expect(Number.isFinite(tf.pos[0])).toBe(true);
       expect(Number.isFinite(tf.rot[2])).toBe(true);
     }
+  });
+
+  it('each selectable style starts and ends on the same stack', () => {
+    for (const style of SHUFFLE_STYLE_IDS) {
+      for (const index of [0, 13, 39, 77]) {
+        const stack = stackTransform(index, 78, CENTER_ANCHOR);
+        const start = shuffleTransform(index, 78, 0, CENTER_ANCHOR, style);
+        const end = shuffleTransform(index, 78, 1, CENTER_ANCHOR, style);
+        for (const axis of [0, 1, 2] as const) {
+          expect(start.pos[axis], style).toBeCloseTo(stack.pos[axis], 5);
+          expect(end.pos[axis], style).toBeCloseTo(stack.pos[axis], 4);
+        }
+        expect(start.rot[2], style).toBeCloseTo(stack.rot[2], 5);
+        expect(end.scale, style).toBeCloseTo(1, 4);
+      }
+    }
+  });
+
+  it('all styles keep cards finite, visible and inside the stage', () => {
+    for (const style of SHUFFLE_STYLE_IDS) {
+      for (const t of [0, 0.08, 0.2, 0.35, 0.5, 0.65, 0.8, 0.92, 1]) {
+        for (let index = 0; index < 78; index += 1) {
+          const tf = shuffleTransform(index, 78, t, CENTER_ANCHOR, style);
+          for (const value of [...tf.pos, ...tf.rot, tf.scale]) expect(Number.isFinite(value), style).toBe(true);
+          expect(tf.scale, style).toBeGreaterThan(0);
+          expect(Math.abs(tf.pos[0]), style).toBeLessThan(4.2);
+          expect(Math.abs(tf.pos[1]), style).toBeLessThan(4.2);
+          expect(Math.abs(tf.pos[2]), style).toBeLessThan(3.5);
+        }
+      }
+    }
+  });
+
+  it('produces visibly different choreography for every style', () => {
+    const snapshots = SHUFFLE_STYLE_IDS.map((style) => {
+      let lifted = 0;
+      const sample = [0, 17, 39, 60].map((index) => {
+        const tf = shuffleTransform(index, 78, 0.4, CENTER_ANCHOR, style);
+        const distance = Math.hypot(tf.pos[0] - CENTER_ANCHOR.x, tf.pos[1] - CENTER_ANCHOR.y);
+        if (distance > 0.8) lifted += 1;
+        return [...tf.pos, ...tf.rot].map((value) => Number(value.toFixed(2)));
+      });
+      return { style, lifted, sample };
+    });
+    for (const snapshot of snapshots) expect(snapshot.lifted, snapshot.style).toBeGreaterThanOrEqual(3);
+    expect(new Set(snapshots.map((snapshot) => JSON.stringify(snapshot.sample))).size).toBe(SHUFFLE_STYLE_IDS.length);
   });
 });

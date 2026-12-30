@@ -3,7 +3,7 @@
 一个以 React + Three.js（React Three Fiber）构建的 3D 古籍塔罗占卜体验。  
 从五套公有领域的权威历史牌组中选择一套，写下问题，经历星盘洗牌、扇面抽牌，获得中文牌阵解读。
 
-**在线体验**：https://arcana-tarot-neon.vercel.app
+**在线体验**：https://tarot.nanoc.work（备用：https://arcana-tarot-neon.vercel.app）
 
 **源码仓库**：https://github.com/ImaginingMaker/arcana-tarot
 
@@ -11,13 +11,16 @@
 
 - **五套历史牌组**：莱德-韦特-史密斯（1909）、马赛塔罗、维维尔塔罗（约 1650）、索拉布斯卡（1491）、维斯康提-斯福尔扎（约 1450–1470，存世 73 张）。
 - **完整流程**：选牌组 → 提问与选牌阵（单张指引 / 时间之流 / 凯尔特十字）→ 星环洗牌 → 3D 扇面抽牌（含逆位）→ 中文解读卷轴。
+- **设置中心**：右上角设置入口提供四种 3D 洗牌动画风格（星盘双环 / 双流瀑布 / 银河旋涡 / 古典展扇），选择即时保存在当前浏览器，并于下一次洗牌生效。
+- **抽牌悬停提示**：抽牌后可把鼠标移到 3D 牌面上，牌面会抬升发光并动画放大，底部浮出牌位、牌名与正逆位提示。
+- **好读的解读**：解读面板先给出整体结论（牌位叙事、正逆位、大牌比例、元素分布与经典牌对），每张牌默认只显示一句日常化简读；点击「查看详细解读」再展开画面象征、牌意展开、可执行的一小步与留给自己的问题。
 - **线性牌组轮播**：不循环、不交换首尾槽位；带质量的弹簧动画、行进中的卡牌惯性后仰/抬升、镜头后拉与回压，落定有厚重感。
 - **3D 渲染**：自定义卡片几何、程序化星盘纹理、金色尘埃、Bloom 后处理、动态镜头与进牌动画。
-- **移动端优先**：触摸滑动切换牌组；解读抽屉默认折叠不遮挡牌阵；支持查看逆位牌大图；安全区适配；按设备降级 DPR / 粒子 / 后处理。
+- **移动端优先**：触摸滑动切换牌组；解读抽屉默认折叠不遮挡牌阵；支持查看逆位牌大图；安全区与可视视口适配（软键盘弹出时保持输入面板可操作）；按设备降级 DPR / 粒子 / 后处理。
 - **首屏资源门控与懒加载**：首屏仅加载 5 张必要封面、字体与 3D 星盘，显示真实进度后才淡出；进入牌组只取共享牌背，抽中后按需加载对应正面；大图异步解码，失败可单张重试。
 - **移动端清晰度策略**：手机上 3D 画布以最高 2.5x DPR 渲染，开启抗锯齿并关闭 Bloom；所有牌面与封面由 1086×1862 等原始扫描按原图上限输出为最高 1862px 高度的 WebP（q90，低清源片不强行放大），3D 纹理与 HTML 大图共用同一高清源；5 张封面首屏常驻解码复用，其余正面牌图仅在抽中时请求。
 - **无 WebGL 降级**：浏览器不支持 3D 时仍可通过 78 张牌背选择、抽牌并阅读完整解读。
-- **工程化**：TypeScript 严格模式、Vite 8、Vitest + Testing Library（21 个测试文件 / 142 个用例）、Biome 规范检查、一键 `npm run verify`。
+- **工程化**：TypeScript 严格模式、Vite 8、Vitest + Testing Library（27 个测试文件 / 166 个用例）、Biome 规范检查、一键 `npm run verify`。
 
 ## 技术栈
 
@@ -35,13 +38,13 @@
 ```text
 arcana/
 ├── public/decks/                 # 生成的 WebP 牌图（cards/、cover、back）
-├── scripts/prepare-decks.py      # 牌图与中文牌义生成脚本（Pillow + JSON5 静态解析）
+├── scripts/prepare-decks.py      # 牌图与牌组元数据生成脚本（Pillow + JSON5 静态解析）
 ├── src/
 │   ├── components/ui/            # 各阶段覆盖层（选牌、提问、洗牌、抽牌、解读）与启动门控
-│   ├── data/                     # 牌组元数据、牌阵定义、生成的中文牌义
+│   ├── data/                     # 牌组元数据、牌阵、洗牌风格定义、中文简读 / 详解数据
 │   ├── hooks/                    # 首屏资源、按需牌面、媒体查询、手势、渲染分级
-│   ├── lib/                      # 数学与加密随机工具
-│   ├── store/                    # 占卜状态机（选牌→提问→洗牌→抽牌→解读）
+│   ├── lib/                      # 数学、加密随机与牌阵总论生成
+│   ├── store/                    # 占卜状态机与持久化设置（选牌→提问→洗牌→抽牌→解读）
 │   ├── styles/                   # 设计令牌与样式
 │   ├── three/                    # Canvas、场景、牌面网格、镜头、程序化纹理、连续轮播弹簧
 │   └── test/                     # Vitest 环境与辅助
@@ -57,10 +60,10 @@ npm run dev        # http://127.0.0.1:5173
 npm run build      # 生产构建（tsc -b + vite build）
 npm run preview    # 预览生产构建
 npm run verify     # lint + format + typecheck + test + build
-npm run prepare:decks  # 重新从 引用/ 素材生成牌图与中文牌义（需本地存在参考仓库）
+npm run prepare:decks  # 重新从 引用/ 素材生成牌图与元数据（需本地存在参考仓库）
 ```
 
-部署到 Vercel 时，项目 **Root Directory** 选择 `arcana`，Framework Preset 为 Vite，构建命令 `npm run build`，输出目录 `dist`。
+部署到 Vercel 时，项目 **Root Directory** 选择 `arcana`，Framework Preset 为 Vite，构建命令 `npm run build`，输出目录 `dist`。`vercel.json` 为带哈希的静态资源设置一年 immutable 缓存，为 `/decks/` 牌图设置一天浏览器缓存与七天 CDN 缓存（含 stale-while-revalidate）。
 
 ## 素材与资源来源
 
@@ -81,8 +84,8 @@ npm run prepare:decks  # 重新从 引用/ 素材生成牌图与中文牌义（�
 
 ### 中文牌义
 
-- 78 张牌的正逆位关键词、牌义、建议、象征与学习提示来自开源仓库 [strawberrynine/tarot-archive](https://github.com/strawberrynine/tarot-archive) 的 `tarot-data.js`，经 `scripts/prepare-decks.py` 使用 JSON5 静态解析（不执行第三方 JavaScript）并校验后生成 `arcana/src/data/meanings.zh.json`。
-- 该仓库未声明开源许可，本项目仅将其作为非商业参考资料；正式再分发或商用前请自行核实或替换文本。
+- 运行时展示的全部中文文案均由本项目重新编写：78 张牌正逆位的「简读 / 牌意展开 / 可以怎么做 / 留给自己的问题」保存在 `arcana/src/data/readingNotes/`，78 张牌的「画面与象征」保存在 `arcana/src/data/cardImagery.zh.json`，牌阵总论由 `arcana/src/lib/readingSummary.ts` 依据实际抽牌结果按固定规则生成，不调用外部 AI 服务。
+- 编写时参考了 A. E. Waite《The Pictorial Key to the Tarot》（公有领域，`引用/tarot-api` 收录）的经典图像与牌义框架、`引用/tarot-waite.skill` 的牌阵解读与组合逻辑，以及 `引用/tarot-skill` 的日常化表达结构；未在运行时复制或打包上述参考仓库的牌义正文。`scripts/prepare-decks.py` 仅在素材准备阶段读取本地参考牌名与编号。
 - 非韦特牌组的牌义按对应原型参照韦特体系，界面会展示对应声明；索拉布斯卡大阿卡纳为独特图像体系，不作牌义映射。
 
 ### 英文牌义与调研参考
@@ -92,8 +95,8 @@ npm run prepare:decks  # 重新从 引用/ 素材生成牌图与中文牌义（�
 - [ekelen/tarot-api](https://github.com/ekelen/tarot-api)：Waite《The Pictorial Key to the Tarot》英文牌义参考
 - [metabismuth/tarot-json](https://github.com/metabismuth/tarot-json)、[searge/tarot](https://github.com/searge/tarot)：早期 RWS 数据集与图像参考
 - [mixvlad/TarotCards](https://github.com/mixvlad/TarotCards)：本项目牌面素材的实际来源（MIT / 牌图公有领域）
-- [strawberrynine/tarot-archive](https://github.com/strawberrynine/tarot-archive)：本项目中文牌义的来源
-- [daman-ovo-0404/tarot-skill](https://github.com/daman-ovo-0404/tarot-skill)、[nonebot 塔罗插件](https://github.com/MinatoAquaCrews/nonebot_plugin_tarot)：牌阵与中文解读结构参考（未直接复制其受限插画）
+- [strawberrynine/tarot-archive](https://github.com/strawberrynine/tarot-archive)：早期中文牌义结构调研参考（运行时不再使用其文本）
+- [daman-ovo-0404/tarot-skill](https://github.com/daman-ovo-0404/tarot-skill)、[nonebot 塔罗插件](https://github.com/MinatoAquaCrews/nonebot_plugin_tarot)：牌阵结构、日常化简读语气与反思问题设计参考（未直接复制其受限插画）
 
 ### 字体
 

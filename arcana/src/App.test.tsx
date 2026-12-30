@@ -24,10 +24,18 @@ vi.mock('./hooks/useDeckAssets', () => ({
 beforeEach(resetReadingStore);
 afterEach(() => vi.useRealTimers());
 
+/** 等待首屏隐藏后，再给一次宏任务让全局键盘监听完成挂载，避免 CI 下时序抖动。 */
+async function flushKeyboardEffects() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
 describe('App', () => {
   it('renders the selector and handles keyboard navigation', async () => {
     render(<App />);
     await waitFor(() => expect(screen.getByTestId('startup-gate').className).toContain('is-hidden'));
+    await flushKeyboardEffects();
     expect(screen.getByText('择一卷古牌')).toBeTruthy();
     expect(screen.getByText('ARCANA')).toBeTruthy();
 
@@ -51,6 +59,7 @@ describe('App', () => {
   it('保留获得焦点按钮的原生 Enter 行为', async () => {
     render(<App />);
     await waitFor(() => expect(screen.getByTestId('startup-gate').className).toContain('is-hidden'));
+    await flushKeyboardEffects();
     const button = screen.getByRole('button', { name: /步入此牌组/ });
     button.focus();
     fireEvent.keyDown(button, { key: 'Enter' });
@@ -71,6 +80,20 @@ describe('App', () => {
     act(() => vi.advanceTimersByTime(1));
     expect(useReadingStore.getState().phase).toBe('question');
     expect(useReadingStore.getState().enteringDeck).toBe(false);
+  });
+
+  it('打开设置中心切换洗牌风格，Esc 关闭后焦点回到入口', async () => {
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId('startup-gate').className).toContain('is-hidden'));
+    const trigger = screen.getByRole('button', { name: '打开设置中心' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(screen.getByRole('dialog', { name: '设置中心' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /银河旋涡/ }));
+    expect(JSON.parse(localStorage.getItem('arcana.settings.v1') ?? '{}')).toEqual({ shuffleStyle: 'vortex' });
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('routes through question, shuffle, draw and reveal phases', async () => {

@@ -24,4 +24,13 @@
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --shadow-deep: 0 30px 80px rgba(0, 0, 0, 0.68);
+
+  /* 默认跟随视口，支持 dynamic viewport 的浏览器可避开移动端工具栏高度跳动。 */
+  --app-height: 100vh;
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --app-height: 100dvh;
+  }
 }

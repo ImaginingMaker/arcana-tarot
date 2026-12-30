@@ -8,8 +8,7 @@
       "!coverage",
       "!public",
       "!package-lock.json",
-      "!src/data/deckCards.generated.json",
-      "!src/data/meanings.zh.json"
+      "!src/data/deckCards.generated.json"
     ],
     "ignoreUnknown": true
   },

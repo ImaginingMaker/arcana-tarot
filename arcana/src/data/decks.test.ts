@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DECKS, DEFAULT_DECK_ID, MEANINGS, getCardMeaning, getDeck } from './decks';
+import { CARD_IMAGERY } from './cardImagery';
+import { DECKS, DEFAULT_DECK_ID, getDeck } from './decks';
+import { READING_NOTES } from './readingNotes';
 
 const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 const EXPECTED_COUNTS: Record<string, number> = {
@@ -111,7 +113,8 @@ describe('card definitions and assets', () => {
           expect(deck.id).toBe('sola-busca');
           expect(card.arcana).toBe('major');
         } else {
-          expect(MEANINGS[card.meaningKey], `missing meaning ${card.meaningKey}`).toBeTruthy();
+          expect(READING_NOTES[card.meaningKey], `missing reading notes ${card.meaningKey}`).toBeTruthy();
+          expect(CARD_IMAGERY[card.meaningKey], `missing imagery ${card.meaningKey}`).toBeTruthy();
         }
       }
     }
@@ -182,32 +185,5 @@ describe('card definitions and assets', () => {
 
   it('throws for unknown deck ids', () => {
     expect(() => getDeck('does-not-exist')).toThrow(/Unknown deck/);
-  });
-});
-
-describe('meaning book', () => {
-  it('contains 78 complete entries with upright and reversed readings', () => {
-    const entries = Object.values(MEANINGS);
-    expect(entries).toHaveLength(78);
-    for (const entry of entries) {
-      expect(entry.name.length).toBeGreaterThan(0);
-      expect(entry.englishName.length).toBeGreaterThan(0);
-      for (const side of [entry.upright, entry.reversed]) {
-        expect(side.keywords.length).toBeGreaterThan(0);
-        expect(side.meaning.length).toBeGreaterThan(10);
-        expect(side.advice && side.advice.length > 0).toBe(true);
-      }
-      expect(entry.symbolism.length).toBeGreaterThan(0);
-      expect(entry.learningTip.length).toBeGreaterThan(0);
-    }
-  });
-
-  it('returns the matching orientation and handles unmapped cards', () => {
-    const upright = getCardMeaning('major-00', false);
-    const reversed = getCardMeaning('major-00', true);
-    expect(upright?.side).toBe(MEANINGS['major-00'].upright);
-    expect(reversed?.side).toBe(MEANINGS['major-00'].reversed);
-    expect(getCardMeaning(null, false)).toBeNull();
-    expect(getCardMeaning('not-a-card', false)).toBeNull();
   });
 });

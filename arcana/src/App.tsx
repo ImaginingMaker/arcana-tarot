@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { SceneErrorBoundary, SceneFallback } from './components/ui/SceneFallback';
+import { SceneErrorBoundary } from './components/ui/SceneFallback';
 import { StartupGate } from './components/ui/StartupGate';
 import { SHUFFLE_DURATION } from './config';
 import { DECKS, getDeck } from './data/decks';
@@ -11,16 +11,20 @@ import { useReadingStore } from './store/useReadingStore';
 const TarotCanvas = lazy(() => import('./three/TarotCanvas').then((module) => ({ default: module.TarotCanvas })));
 
 import { DeckSelectOverlay } from './components/ui/DeckSelectOverlay';
+import { DrawnCardCaption } from './components/ui/DrawnCardCaption';
 import { DrawOverlay } from './components/ui/DrawOverlay';
 import { LoadingCurtain } from './components/ui/LoadingCurtain';
 import { BrandMark } from './components/ui/Ornaments';
 import { QuestionOverlay } from './components/ui/QuestionOverlay';
 import { RevealOverlay } from './components/ui/RevealOverlay';
+import { SettingsCenter, SettingsIcon } from './components/ui/SettingsCenter';
 import { ShuffleOverlay } from './components/ui/ShuffleOverlay';
 import { TransitionVeil } from './components/ui/TransitionVeil';
 import { useDeckSwipe } from './hooks/useDeckSwipe';
+import { useVisualViewport } from './hooks/useVisualViewport';
 
 export default function App() {
+  useVisualViewport();
   const phase = useReadingStore((state) => state.phase);
   const deckId = useReadingStore((state) => state.deckId);
   const activeDeckId = useReadingStore((state) => state.activeDeckId);
@@ -29,6 +33,9 @@ export default function App() {
   const [sceneAttempt, setSceneAttempt] = useState(0);
   const [sceneReady, setSceneReady] = useState(false);
   const [coverReloadToken, setCoverReloadToken] = useState(0);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const startupAssets = useStartupAssets();
   const enteringDeck = useReadingStore((state) => state.enteringDeck);
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
@@ -121,7 +128,6 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [phase, activeDeckId, enteringDeck, setActiveDeck, requestEnterDeck, sceneReady, startupAssets.status]);
 
-  const sceneFallback = <SceneFallback onRetry={retryScene} onBack={backToDecks} />;
   const startupReady = sceneReady && startupAssets.status === 'ready';
 
   return (
@@ -138,7 +144,6 @@ export default function App() {
             <TarotCanvas
               deck={deck}
               textures={assets.textures}
-              fallback={sceneFallback}
               onCoversReady={markSceneReady}
               onCoversError={startupAssets.fail}
               coverReloadToken={coverReloadToken}
@@ -157,17 +162,30 @@ export default function App() {
             <span className="brand__sub">古籍塔罗</span>
           </div>
         </div>
-        {phase === 'deck-select' ? (
-          <span className="topbar__note">MMXXVI · PUBLIC DOMAIN ARCHIVE</span>
-        ) : deck ? (
-          <div className="topbar__deck">
-            <span className="topbar__deck-name">{deck.name}</span>
-            <span className="topbar__deck-era">{deck.era}</span>
-            <button type="button" className="btn btn--text btn--sm" onClick={backToDecks}>
-              更换牌组
-            </button>
-          </div>
-        ) : null}
+        <div className="topbar__right">
+          {phase === 'deck-select' ? (
+            <span className="topbar__note">MMXXVI · PUBLIC DOMAIN ARCHIVE</span>
+          ) : deck ? (
+            <div className="topbar__deck">
+              <span className="topbar__deck-name">{deck.name}</span>
+              <span className="topbar__deck-era">{deck.era}</span>
+              <button type="button" className="btn btn--text btn--sm" onClick={backToDecks}>
+                更换牌组
+              </button>
+            </div>
+          ) : null}
+          <button
+            type="button"
+            className="topbar__settings"
+            aria-label="打开设置中心"
+            aria-haspopup="dialog"
+            aria-expanded={settingsOpen}
+            onClick={openSettings}
+          >
+            <SettingsIcon />
+            <span className="topbar__settings-label">设置</span>
+          </button>
+        </div>
       </header>
 
       {phase === 'deck-select' && <DeckSelectOverlay />}
@@ -182,7 +200,9 @@ export default function App() {
         />
       )}
 
+      {deck && <DrawnCardCaption deck={deck} />}
       {deck && <LoadingCurtain deck={deck} assets={assets} onBack={backToDecks} />}
+      <SettingsCenter open={settingsOpen} onClose={closeSettings} />
       <StartupGate
         assets={startupAssets}
         ready={startupAssets.status === 'ready' && sceneReady}

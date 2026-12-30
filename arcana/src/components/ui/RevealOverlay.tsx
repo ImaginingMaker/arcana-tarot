@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getCardMeaning } from '../../data/decks';
+import { getCardImagery } from '../../data/cardImagery';
+import type { ReadingNote } from '../../data/readingNotes';
+import { getReadingNote } from '../../data/readingNotes';
+import type { SpreadSlot } from '../../data/spreads';
 import { SPREADS } from '../../data/spreads';
 import { matchesMedia, useMediaQuery } from '../../hooks/useMediaQuery';
+import { buildReadingSummary } from '../../lib/readingSummary';
 import { useReadingStore } from '../../store/useReadingStore';
 import type { DeckDefinition, TarotCard } from '../../types/tarot';
 import { CornerMarks } from './Ornaments';
@@ -73,6 +77,103 @@ function disclaimerFor(deck: DeckDefinition): string | null {
   return '※ 本古牌组牌义按对应原型参照韦特体系，仅供自省与娱乐。';
 }
 
+interface ReadingEntryProps {
+  index: number;
+  card: TarotCard;
+  reversed: boolean;
+  slot: SpreadSlot | undefined;
+  imagery: string | null;
+  note: ReadingNote | null;
+  onFocus: (cardId: string) => void;
+}
+
+function ReadingEntry({ index, card, reversed, slot, imagery, note, onFocus }: ReadingEntryProps) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const detailsRef = useRef<HTMLDivElement>(null);
+  const detailsId = `card-details-${card.id}`;
+
+  return (
+    <li
+      key={card.id}
+      className={`reading-entry ${detailsOpen ? 'is-expanded' : ''}`}
+      style={{ animationDelay: `${120 + index * 70}ms` }}
+    >
+      <div className="reading-entry__head">
+        <span className="reading-entry__num">{String(index + 1).padStart(2, '0')}</span>
+        <button
+          type="button"
+          className="reading-entry__focus"
+          aria-label={`查看${card.name}大图，${reversed ? '逆位' : '正位'}`}
+          onClick={() => onFocus(card.id)}
+        >
+          <span className="reading-entry__position">{slot?.label ?? `第 ${index + 1} 张`}</span>
+          <span className="reading-entry__name">
+            {card.name}
+            <span className="reading-entry__latin">{card.nameEn}</span>
+            <span className={`badge ${reversed ? 'badge--rev' : 'badge--up'}`}>{reversed ? '逆位' : '正位'}</span>
+          </span>
+        </button>
+      </div>
+
+      {imagery && note ? (
+        <>
+          <div className="reading-entry__brief">
+            <p className="reading-entry__theme">{note.theme}</p>
+            <p className="reading-entry__brief-text">{note.brief}</p>
+          </div>
+          <button
+            type="button"
+            className="reading-entry__toggle"
+            aria-expanded={detailsOpen}
+            aria-controls={detailsId}
+            onClick={() => {
+              const next = !detailsOpen;
+              setDetailsOpen(next);
+              if (next) {
+                // 展开后把详解滚入视野，避免长段文字落在滚动区下方而看不到。
+                const revealDetails = () => detailsRef.current?.scrollIntoView?.({ block: 'start' });
+                if (typeof requestAnimationFrame === 'function') requestAnimationFrame(revealDetails);
+                else revealDetails();
+              }
+            }}
+          >
+            {detailsOpen ? '收起详细解读' : '查看详细解读'}
+            <span className="reading-entry__toggle-mark" aria-hidden="true">
+              {detailsOpen ? '−' : '+'}
+            </span>
+          </button>
+          {detailsOpen ? (
+            <div ref={detailsRef} id={detailsId} className="reading-entry__details">
+              <div className="reading-entry__detail-block">
+                <h4>画面与象征</h4>
+                <p>{imagery}</p>
+              </div>
+              <div className="reading-entry__detail-block">
+                <h4>牌意展开</h4>
+                <p>{note.detail}</p>
+              </div>
+              <div className="reading-entry__detail-block reading-entry__detail-block--advice">
+                <h4>可以怎么做</h4>
+                <p>{note.advice}</p>
+              </div>
+              <div className="reading-entry__detail-block reading-entry__detail-block--question">
+                <h4>留给自己的问题</h4>
+                <p>{note.question}</p>
+              </div>
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <p className="reading-entry__meaning reading-entry__meaning--unmapped">
+          这张牌属于索拉布斯卡独有的英雄与寓言图像体系，不能直接套用韦特牌义。先看人物姿态、手中物件和场景，再结合牌位记下最先吸引你的细节。
+        </p>
+      )}
+
+      {slot?.hint ? <p className="reading-entry__hint">牌位 · {slot.hint}</p> : null}
+    </li>
+  );
+}
+
 interface RevealOverlayProps {
   deck: DeckDefinition;
   failedCards?: string[];
@@ -95,6 +196,7 @@ export function RevealOverlay({ deck, failedCards = [], onRetryCard }: RevealOve
   const spread = SPREADS[spreadId];
   const disclaimer = disclaimerFor(deck);
   const cardMap = useMemo(() => new Map(deck.cards.map((card) => [card.id, card])), [deck]);
+  const summary = useMemo(() => buildReadingSummary(spreadId, drawn, deck), [spreadId, drawn, deck]);
   const focusedCard = focusedCardId ? cardMap.get(focusedCardId) : null;
   const focusedDrawn = focusedCard ? drawn.find((item) => item.cardId === focusedCard.id) : null;
 
@@ -155,61 +257,49 @@ export function RevealOverlay({ deck, failedCards = [], onRetryCard }: RevealOve
           {disclaimer ? <p className="reveal__disclaimer">{disclaimer}</p> : null}
         </header>
 
-        <ol id="reading-interpretations" className="reveal__list" aria-live="polite">
-          {drawn.map((item, index) => {
-            const card = cardMap.get(item.cardId);
-            if (!card) return null;
-            const slot = spread.slots[index];
-            const meaning = getCardMeaning(card.meaningKey, item.reversed);
-            return (
-              <li key={item.cardId} className="reading-entry" style={{ animationDelay: `${120 + index * 70}ms` }}>
-                <div className="reading-entry__head">
-                  <span className="reading-entry__num">{String(index + 1).padStart(2, '0')}</span>
-                  <button
-                    type="button"
-                    className="reading-entry__focus"
-                    aria-label={`查看${card.name}大图，${item.reversed ? '逆位' : '正位'}`}
-                    onClick={() => setFocusedCardId(card.id)}
-                  >
-                    <span className="reading-entry__position">{slot?.label ?? `第 ${index + 1} 张`}</span>
-                    <span className="reading-entry__name">
-                      {card.name}
-                      <span className="reading-entry__latin">{card.nameEn}</span>
-                      <span className={`badge ${item.reversed ? 'badge--rev' : 'badge--up'}`}>
-                        {item.reversed ? '逆位' : '正位'}
-                      </span>
-                    </span>
-                  </button>
-                </div>
+        <div className="reveal__scroll">
+          {summary.paragraphs.length > 0 ? (
+            <section className="reveal__summary" aria-labelledby="reveal-summary-title">
+              <div className="reveal__summary-head">
+                <h2 id="reveal-summary-title">整体来看</h2>
+                {summary.tags.length > 0 ? (
+                  <ul className="reveal__summary-tags" aria-label="牌阵结构">
+                    {summary.tags.map((tag) => (
+                      <li key={tag}>{tag}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+              {summary.paragraphs.map((paragraph) => (
+                <p key={paragraph} className="reveal__summary-text">
+                  {paragraph}
+                </p>
+              ))}
+            </section>
+          ) : null}
 
-                {meaning ? (
-                  <>
-                    <div className="reading-entry__keywords">
-                      {meaning.side.keywords.map((keyword) => (
-                        <span key={keyword} className="keyword">
-                          {keyword}
-                        </span>
-                      ))}
-                    </div>
-                    <p className="reading-entry__meaning">{meaning.side.meaning}</p>
-                    {meaning.side.advice ? (
-                      <p className="reading-entry__advice">
-                        <span>建议</span>
-                        {meaning.side.advice}
-                      </p>
-                    ) : null}
-                  </>
-                ) : (
-                  <p className="reading-entry__meaning reading-entry__meaning--unmapped">
-                    这张牌属于索拉布斯卡独有的英雄与寓言图像体系，与韦特牌义不可直接对应。不妨先静观画面中的姿态与象征，让直觉给出属于你的第一句答案。
-                  </p>
-                )}
-
-                {slot?.hint ? <p className="reading-entry__hint">牌位 · {slot.hint}</p> : null}
-              </li>
-            );
-          })}
-        </ol>
+          <ol id="reading-interpretations" className="reveal__list">
+            {drawn.map((item, index) => {
+              const card = cardMap.get(item.cardId);
+              if (!card) return null;
+              const slot = spread.slots[index];
+              const note = getReadingNote(card.meaningKey, item.reversed);
+              const imagery = getCardImagery(card.meaningKey);
+              return (
+                <ReadingEntry
+                  key={item.cardId}
+                  index={index}
+                  card={card}
+                  reversed={item.reversed}
+                  slot={slot}
+                  imagery={imagery}
+                  note={note}
+                  onFocus={setFocusedCardId}
+                />
+              );
+            })}
+          </ol>
+        </div>
 
         <footer className="reveal__footer">
           <button type="button" className="btn btn--ghost btn--sm" onClick={askAgain}>

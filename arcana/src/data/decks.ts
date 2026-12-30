@@ -1,6 +1,5 @@
 import rawDecks from './deckCards.generated.json';
-import rawMeanings from './meanings.zh.json';
-import type { CardMeaning, DeckDefinition, MeaningBook, TarotCard } from '../types/tarot';
+import type { DeckDefinition, TarotCard } from '../types/tarot';
 
 interface GeneratedDeck {
   cards: TarotCard[];
@@ -9,7 +8,6 @@ interface GeneratedDeck {
 }
 
 const generated = rawDecks as unknown as Record<string, GeneratedDeck>;
-export const MEANINGS = rawMeanings as unknown as MeaningBook;
 
 type DeckMeta = Omit<DeckDefinition, 'cardCount' | 'majorCount' | 'minorCount' | 'cover' | 'back' | 'cards'>;
 
@@ -109,18 +107,4 @@ export function getDeck(id: string): DeckDefinition {
   const deck = DECK_INDEX.get(id);
   if (!deck) throw new Error(`Unknown deck: ${id}`);
   return deck;
-}
-
-export interface CardReadingMeaning {
-  entry: MeaningEntryLike;
-  side: CardMeaning;
-}
-
-type MeaningEntryLike = MeaningBook[string];
-
-export function getCardMeaning(meaningKey: string | null, reversed: boolean): CardReadingMeaning | null {
-  if (!meaningKey) return null;
-  const entry = MEANINGS[meaningKey];
-  if (!entry) return null;
-  return { entry, side: reversed ? entry.reversed : entry.upright };
 }

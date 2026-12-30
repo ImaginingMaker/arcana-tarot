@@ -1,10 +1,10 @@
 import { create } from 'zustand';
-import { DEFAULT_DECK_ID, getDeck } from '../data/decks';
-import { DEFAULT_SPREAD_ID, SPREADS } from '../data/spreads';
-import type { SpreadId } from '../data/spreads';
-import type { DrawnCard, Phase } from '../types/reading';
 import { REVERSED_CHANCE } from '../config';
+import { DEFAULT_DECK_ID, getDeck } from '../data/decks';
+import type { SpreadId } from '../data/spreads';
+import { DEFAULT_SPREAD_ID, SPREADS } from '../data/spreads';
 import { randomInt, shuffleArray } from '../lib/random';
+import type { DrawnCard, Phase } from '../types/reading';
 
 interface ReadingStore {
   phase: Phase;
@@ -20,6 +20,8 @@ interface ReadingStore {
   deckOrder: string[];
   /** Cards drawn so far, in draw order. */
   drawn: DrawnCard[];
+  /** 抽牌后鼠标悬停的牌面，用于放大与牌名提示。 */
+  hoveredDrawnCardId: string | null;
   setActiveDeck: (deckId: string) => void;
   requestEnterDeck: (deckId: string) => void;
   enterDeck: (deckId: string) => void;
@@ -29,6 +31,8 @@ interface ReadingStore {
   finishShuffle: () => void;
   drawCard: (cardId: string) => void;
   drawRandom: () => void;
+  setHoveredDrawnCard: (cardId: string | null) => void;
+  clearHoveredDrawnCard: (cardId: string) => void;
   reveal: () => void;
   redraw: () => void;
   askAgain: () => void;
@@ -44,6 +48,7 @@ export const useReadingStore = create<ReadingStore>((set, get) => ({
   question: '',
   deckOrder: [],
   drawn: [],
+  hoveredDrawnCardId: null,
 
   setActiveDeck: (deckId) => {
     const { enteringDeck, phase } = get();
@@ -68,6 +73,7 @@ export const useReadingStore = create<ReadingStore>((set, get) => ({
       question: '',
       deckOrder: [],
       drawn: [],
+      hoveredDrawnCardId: null,
     });
   },
 
@@ -87,7 +93,7 @@ export const useReadingStore = create<ReadingStore>((set, get) => ({
     if (phase !== 'question' && phase !== 'reveal') return;
     const deck = getDeck(deckId);
     const order = shuffleArray(deck.cards.map((card) => card.id));
-    set({ phase: 'shuffle', deckOrder: order, drawn: [] });
+    set({ phase: 'shuffle', deckOrder: order, drawn: [], hoveredDrawnCardId: null });
   },
 
   finishShuffle: () => {
@@ -117,6 +123,19 @@ export const useReadingStore = create<ReadingStore>((set, get) => ({
     get().drawCard(remaining[randomInt(remaining.length)]);
   },
 
+  setHoveredDrawnCard: (cardId) => {
+    const state = get();
+    if (state.phase !== 'draw' && state.phase !== 'reveal') return;
+    if (cardId !== null && !state.drawn.some((item) => item.cardId === cardId)) return;
+    if (state.hoveredDrawnCardId === cardId) return;
+    set({ hoveredDrawnCardId: cardId });
+  },
+
+  clearHoveredDrawnCard: (cardId) => {
+    if (get().hoveredDrawnCardId !== cardId) return;
+    set({ hoveredDrawnCardId: null });
+  },
+
   reveal: () => {
     const state = get();
     if (state.phase !== 'draw') return;
@@ -129,12 +148,17 @@ export const useReadingStore = create<ReadingStore>((set, get) => ({
     const { deckId, phase } = get();
     if (!deckId || phase !== 'reveal') return;
     const deck = getDeck(deckId);
-    set({ phase: 'shuffle', deckOrder: shuffleArray(deck.cards.map((card) => card.id)), drawn: [] });
+    set({
+      phase: 'shuffle',
+      deckOrder: shuffleArray(deck.cards.map((card) => card.id)),
+      drawn: [],
+      hoveredDrawnCardId: null,
+    });
   },
 
   askAgain: () => {
     if (!get().deckId) return;
-    set({ phase: 'question', deckOrder: [], drawn: [] });
+    set({ phase: 'question', deckOrder: [], drawn: [], hoveredDrawnCardId: null });
   },
 
   backToDecks: () => {
@@ -144,6 +168,7 @@ export const useReadingStore = create<ReadingStore>((set, get) => ({
       deckId: null,
       deckOrder: [],
       drawn: [],
+      hoveredDrawnCardId: null,
       question: '',
     });
   },

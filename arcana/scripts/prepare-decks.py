@@ -17,9 +17,9 @@ Outputs:
   - public/decks/<deck>/cover.webp
   - public/decks/<deck>/back.webp (when an authentic back exists)
   - src/data/deckCards.generated.json
-  - src/data/meanings.zh.json
 
-Requires: python3 + Pillow, node + json5 (for parsing tarot-data.js without executing it).
+Runtime prose lives in src/data/readingNotes/ and src/data/cardImagery.zh.json.
+Requires: python3 + Pillow, node + json5 (for reading reference card names/numbers without executing JS).
 """
 from __future__ import annotations
 
@@ -474,7 +474,6 @@ def make_procedural_back(dst: Path, palette: dict) -> None:
 def main() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     meanings = load_meanings()
-    (DATA_DIR / "meanings.zh.json").write_text(json.dumps(meanings, ensure_ascii=False, indent=1), encoding="utf-8")
 
     decks = {}
     decks["rider-waite"] = build_deck("rider-waite", SRC_DECKS / "rider-waite" / "full", "rws", meanings,

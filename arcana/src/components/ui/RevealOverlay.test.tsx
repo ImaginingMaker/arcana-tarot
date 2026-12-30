@@ -1,6 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getDeck, MEANINGS } from '../../data/decks';
+import { CARD_IMAGERY } from '../../data/cardImagery';
+import { getDeck } from '../../data/decks';
+import { READING_NOTES } from '../../data/readingNotes';
 import { useReadingStore } from '../../store/useReadingStore';
 import { resetReadingStore, seedReadingState } from '../../test/helpers';
 import { RevealOverlay } from './RevealOverlay';
@@ -15,7 +17,7 @@ const rwsDrawn = [
 beforeEach(resetReadingStore);
 
 describe('RevealOverlay', () => {
-  it('lists every drawn card with position, orientation, keywords, meaning and advice', () => {
+  it('先给出整体结论与简明牌意，点击后才展开详细解读', () => {
     seedReadingState({
       phase: 'reveal',
       deckId: rws.id,
@@ -29,27 +31,50 @@ describe('RevealOverlay', () => {
     expect(screen.getByText(/牌阵解读 · 时间之流/)).toBeTruthy();
     expect(container.querySelector('.reveal__disclaimer')).toBeNull();
 
+    const summary = container.querySelector('.reveal__summary');
+    expect(summary?.textContent).toContain('整体来看');
+    expect(summary?.textContent).toContain('过去是正位的「愚人」');
+    expect(summary?.textContent).toContain('现在是逆位的「圣杯王牌」');
+    expect(summary?.textContent).toContain('接下来走向正位的「力量」');
+    expect(summary?.textContent).toContain('1 张逆位');
+
     const entries = Array.from(container.querySelectorAll('.reading-entry'));
     expect(entries).toHaveLength(3);
     expect(entries[0].textContent).toContain('过去 · 来处');
-    expect(entries[0].textContent).toContain(MEANINGS['major-00'].name);
+    expect(entries[0].textContent).toContain('愚人');
     expect(entries[0].textContent).toContain('The Fool');
+    expect(entries[0].textContent).toContain(READING_NOTES['major-00'].upright.brief);
     expect(entries[1].textContent).toContain('现在 · 当下');
-    expect(entries[1].textContent).toContain(MEANINGS['cups-01'].name);
+    expect(entries[1].textContent).toContain(READING_NOTES['cups-01'].reversed.theme);
+    expect(entries[1].textContent).toContain(READING_NOTES['cups-01'].reversed.brief);
     expect(entries[2].textContent).toContain('未来 · 去向');
-    expect(entries[2].textContent).toContain(MEANINGS['major-08'].name);
+    expect(entries[2].textContent).toContain(READING_NOTES['major-08'].upright.brief);
 
     expect(container.querySelectorAll('.badge--up')).toHaveLength(2);
     expect(container.querySelectorAll('.badge--rev')).toHaveLength(1);
     expect(screen.getAllByText('正位')).toHaveLength(2);
     expect(screen.getAllByText('逆位')).toHaveLength(1);
 
-    const reversedCups = MEANINGS['cups-01'].reversed;
-    expect(entries[1].textContent).toContain(reversedCups.keywords[0]);
-    expect(entries[1].textContent).toContain(reversedCups.meaning);
-    expect(entries[0].textContent).toContain(MEANINGS['major-00'].upright.meaning);
-    expect(entries[0].textContent).toContain(MEANINGS['major-00'].upright.advice as string);
+    // 默认不把长段详解塞进屏幕，等待用户主动展开。
+    expect(screen.queryByText(READING_NOTES['major-00'].upright.detail)).toBeNull();
+    expect(container.querySelectorAll('.reading-entry__details')).toHaveLength(0);
+
+    const firstNote = READING_NOTES['major-00'].upright;
+    const firstToggle = within(entries[0] as HTMLElement).getByRole('button', { name: /查看详细解读/ });
+    expect(firstToggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(firstToggle);
+    expect(firstToggle.getAttribute('aria-expanded')).toBe('true');
+    expect(within(entries[0] as HTMLElement).getByText(firstNote.detail)).toBeTruthy();
+    expect(within(entries[0] as HTMLElement).getByText(firstNote.advice)).toBeTruthy();
+    expect(within(entries[0] as HTMLElement).getByText(firstNote.question)).toBeTruthy();
+    expect(within(entries[0] as HTMLElement).getByText(CARD_IMAGERY['major-00'])).toBeTruthy();
+    expect(within(entries[0] as HTMLElement).getByText('画面与象征')).toBeTruthy();
+    expect(within(entries[0] as HTMLElement).getByText('可以怎么做')).toBeTruthy();
+    expect(within(entries[0] as HTMLElement).getByText('留给自己的问题')).toBeTruthy();
     expect(entries[0].textContent).toContain('牌位');
+
+    fireEvent.click(within(entries[0] as HTMLElement).getByRole('button', { name: /收起详细解读/ }));
+    expect(screen.queryByText(firstNote.detail)).toBeNull();
   });
 
   it('reshuffles while keeping the question and spread', async () => {
@@ -123,8 +148,10 @@ describe('RevealOverlay', () => {
     const entries = Array.from(container.querySelectorAll('.reading-entry'));
     expect(entries[0].textContent).toContain('正义');
     expect(entries[0].textContent).toContain('逆位');
-    expect(entries[0].textContent).toContain(MEANINGS['major-11'].reversed.meaning);
-    expect(entries[0].textContent).toContain(MEANINGS['major-11'].reversed.advice as string);
+    fireEvent.click(within(entries[0] as HTMLElement).getByRole('button', { name: /查看详细解读/ }));
+    expect(entries[0].textContent).toContain(READING_NOTES['major-11'].reversed.detail);
+    expect(entries[0].textContent).toContain(READING_NOTES['major-11'].reversed.advice);
+    expect(entries[0].textContent).toContain(CARD_IMAGERY['major-11']);
   });
 
   it('handles Sola Busca trumps without mapped meanings', () => {
@@ -145,8 +172,13 @@ describe('RevealOverlay', () => {
     const entries = Array.from(container.querySelectorAll('.reading-entry'));
     expect(entries[0].textContent).toContain('大阿卡纳 00');
     expect(entries[0].textContent).toContain('索拉布斯卡独有的英雄与寓言图像体系');
+    expect(entries[0].textContent).not.toContain('不妨');
+    expect(entries[0].textContent).not.toContain('查看详细解读');
     expect(entries[1].textContent).toContain('圣杯二');
-    expect(entries[1].textContent).toContain(MEANINGS['cups-02'].upright.keywords[0]);
+    expect(entries[1].textContent).toContain(READING_NOTES['cups-02'].upright.brief);
+    fireEvent.click(within(entries[1] as HTMLElement).getByRole('button', { name: /查看详细解读/ }));
+    expect(entries[1].textContent).toContain(READING_NOTES['cups-02'].upright.detail);
+    expect(entries[1].textContent).toContain(CARD_IMAGERY['cups-02']);
     expect(entries[2].textContent).toContain('大阿卡纳 21');
     expect(entries[2].textContent).toContain('Arcana 21');
     expect(entries[2].textContent).toContain('逆位');

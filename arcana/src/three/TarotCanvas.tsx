@@ -1,5 +1,4 @@
 import { Canvas } from '@react-three/fiber';
-import type { ReactNode } from 'react';
 import * as THREE from 'three';
 import { useMotionPreferences } from '../hooks/useMotionPreferences';
 import { useReadingStore } from '../store/useReadingStore';
@@ -56,27 +55,18 @@ function SceneRouter({
 interface TarotCanvasProps {
   deck: DeckDefinition | null;
   textures: DeckTextures | null;
-  fallback?: ReactNode;
   onCoversReady?: () => void;
   onCoversError?: () => void;
   coverReloadToken?: number;
 }
 
-export function TarotCanvas({
-  deck,
-  textures,
-  fallback,
-  onCoversReady,
-  onCoversError,
-  coverReloadToken,
-}: TarotCanvasProps) {
+export function TarotCanvas({ deck, textures, onCoversReady, onCoversError, coverReloadToken }: TarotCanvasProps) {
   const preferences = useMotionPreferences();
   const { paused, ...profile } = preferences;
 
   return (
     <div className="canvas-stage" aria-hidden="true">
       <Canvas
-        fallback={fallback}
         frameloop={paused ? 'never' : 'always'}
         dpr={[1, profile.dpr]}
         gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}

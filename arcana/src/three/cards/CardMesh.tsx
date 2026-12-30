@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
 import type { ThreeEvent } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import type { TarotCard } from '../../types/tarot';
 import { CARD_HEIGHT, CARD_THICKNESS } from '../../config';
-import { useReadingMotion } from '../ReadingMotionContext';
-import { useRenderProfile } from '../RenderProfileContext';
+import { clamp, easeInOutCubic, lerp, shortestAngleDelta } from '../../lib/math';
+import type { TarotCard } from '../../types/tarot';
 import { CARD_EDGE_MATERIAL, getCoreGeometry, getFaceGeometry } from '../cardGeometry';
 import { fanTransform, shuffleTransform, stackTransform } from '../formations';
-import { clamp, easeInOutCubic, lerp, shortestAngleDelta } from '../../lib/math';
+import { useReadingMotion } from '../ReadingMotionContext';
+import { useRenderProfile } from '../RenderProfileContext';
 
 interface CardMeshProps {
   card: TarotCard;
@@ -17,7 +17,11 @@ interface CardMeshProps {
   index: number;
   total: number;
   interactive: boolean;
+  /** 抽牌后允许鼠标悬停查看牌名与放大。 */
+  inspectable: boolean;
   onPick: (cardId: string) => void;
+  onInspectStart: (cardId: string) => void;
+  onInspectEnd: (cardId: string) => void;
 }
 
 interface FlightState {
@@ -40,12 +44,24 @@ const BACK_EMISSIVE = new THREE.Color('#edc377');
  * Owns its animation state and reads the shared mutable motion context every frame so
  * 78 cards can animate smoothly without triggering React re-renders.
  */
-export function CardMesh({ card, frontTexture, backTexture, index, total, interactive, onPick }: CardMeshProps) {
+export function CardMesh({
+  card,
+  frontTexture,
+  backTexture,
+  index,
+  total,
+  interactive,
+  inspectable,
+  onPick,
+  onInspectStart,
+  onInspectEnd,
+}: CardMeshProps) {
   const motion = useReadingMotion();
   const profile = useRenderProfile();
   const outerRef = useRef<THREE.Group>(null);
   const innerRef = useRef<THREE.Group>(null);
   const hoveredRef = useRef(false);
+  const inspectHoveredRef = useRef(false);
   const wasDrawnRef = useRef(false);
   const flightRef = useRef<FlightState | null>(null);
   const flipRef = useRef(Math.PI);
@@ -108,6 +124,10 @@ export function CardMesh({ card, frontTexture, backTexture, index, total, intera
     }
   }, [interactive]);
 
+  useEffect(() => {
+    if (!inspectable) inspectHoveredRef.current = false;
+  }, [inspectable]);
+
   useEffect(
     () => () => {
       document.body.style.cursor = '';
@@ -117,16 +137,31 @@ export function CardMesh({ card, frontTexture, backTexture, index, total, intera
 
   const canPick = () => motion.phase.current === 'draw' && motion.fanOrder.current.has(card.id);
 
+  const canInspect = () => {
+    const currentPhase = motion.phase.current;
+    return (currentPhase === 'draw' || currentPhase === 'reveal') && motion.drawn.current.has(card.id);
+  };
+
   const handleOver = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
-    if (!canPick()) return;
-    hoveredRef.current = true;
-    document.body.style.cursor = 'pointer';
+    if (canPick()) {
+      hoveredRef.current = true;
+      document.body.style.cursor = 'pointer';
+      return;
+    }
+    if (!inspectable || !canInspect()) return;
+    inspectHoveredRef.current = true;
+    document.body.style.cursor = 'zoom-in';
+    onInspectStart(card.id);
   };
 
   const handleOut = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
     hoveredRef.current = false;
+    if (inspectHoveredRef.current) {
+      inspectHoveredRef.current = false;
+      onInspectEnd(card.id);
+    }
     document.body.style.cursor = '';
   };
 
@@ -134,6 +169,7 @@ export function CardMesh({ card, frontTexture, backTexture, index, total, intera
     event.stopPropagation();
     if (!canPick()) return;
     hoveredRef.current = false;
+    inspectHoveredRef.current = false;
     document.body.style.cursor = '';
     onPick(card.id);
   };
@@ -233,9 +269,18 @@ export function CardMesh({ card, frontTexture, backTexture, index, total, intera
         targetScale = slot.scale ?? 1;
         targetFlip = 0;
         lambda = 6.5;
+        if (inspectable && inspectHoveredRef.current && (phase === 'draw' || phase === 'reveal')) {
+          const zoom = phase === 'draw' ? 1.24 : 1.27;
+          positionScratch.z += 0.68;
+          positionScratch.y += 0.09;
+          rotationScratch.x -= 0.04;
+          targetScale *= zoom;
+          glowTarget = 0.95;
+          lambda = 9;
+        }
       } else if (phase === 'shuffle') {
         const t = motion.shuffleT.current;
-        const tf = shuffleTransform(index, total, t, motion.stackAnchor.current);
+        const tf = shuffleTransform(index, total, t, motion.stackAnchor.current, motion.shuffleStyle.current);
         positionScratch.set(tf.pos[0], tf.pos[1], tf.pos[2]);
         rotationScratch.set(tf.rot[0], tf.rot[1], tf.rot[2]);
         targetScale = tf.scale;
@@ -308,8 +353,8 @@ export function CardMesh({ card, frontTexture, backTexture, index, total, intera
         <mesh geometry={coreGeo} material={CARD_EDGE_MATERIAL} />
         <mesh geometry={faceGeo} material={frontMat} position-z={CARD_THICKNESS / 2 + 0.001} />
         <mesh geometry={faceGeo} material={backMat} position-z={-(CARD_THICKNESS / 2 + 0.001)} rotation-y={Math.PI} />
-        {interactive && (
-          // biome-ignore lint/a11y/noStaticElementInteractions: Three.js 网格通过画布射线拾取，外层提供键盘代抽入口。
+        {(interactive || inspectable) && (
+          // biome-ignore lint/a11y/noStaticElementInteractions: Three.js 网格通过画布射线拾取，外层提供键盘代抽与解读入口。
           <mesh
             geometry={faceGeo}
             position-z={-0.055}

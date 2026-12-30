@@ -1,21 +1,23 @@
-import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import type { DeckDefinition } from '../../types/tarot';
-import type { DeckTextures } from '../textures';
-import { useReadingStore } from '../../store/useReadingStore';
-import { SPREADS } from '../../data/spreads';
-import { ReadingMotionContext } from '../ReadingMotionContext';
-import type { ReadingMotion } from '../ReadingMotionContext';
-import type { DrawnCard, DrawnTarget, Phase } from '../../types/reading';
+import { useMemo, useRef } from 'react';
+import { SHUFFLE_DURATION } from '../../config';
+import { DEFAULT_SHUFFLE_STYLE } from '../../data/shuffleStyles';
 import type { SpreadSlot } from '../../data/spreads';
+import { SPREADS } from '../../data/spreads';
+import { useReadingStore } from '../../store/useReadingStore';
+import { useSettingsStore } from '../../store/useSettingsStore';
+import type { DrawnCard, DrawnTarget, Phase } from '../../types/reading';
+import type { DeckDefinition } from '../../types/tarot';
+import { CameraRig } from '../CameraRig';
 import { CardMesh } from '../cards/CardMesh';
 import { Astrolabe } from '../environment/Astrolabe';
 import { DustField } from '../environment/DustField';
 import { SceneLights } from '../environment/SceneLights';
 import { SparkBursts } from '../environment/SparkBursts';
-import { CameraRig } from '../CameraRig';
-import { SHUFFLE_DURATION } from '../../config';
+import type { ReadingMotion } from '../ReadingMotionContext';
+import { ReadingMotionContext } from '../ReadingMotionContext';
 import { useRenderProfile } from '../RenderProfileContext';
+import type { DeckTextures } from '../textures';
 
 interface ReadingSceneProps {
   deck: DeckDefinition;
@@ -54,6 +56,9 @@ export function ReadingScene({ deck, textures }: ReadingSceneProps) {
   const deckOrder = useReadingStore((state) => state.deckOrder);
   const finishShuffle = useReadingStore((state) => state.finishShuffle);
   const drawCard = useReadingStore((state) => state.drawCard);
+  const setHoveredDrawnCard = useReadingStore((state) => state.setHoveredDrawnCard);
+  const clearHoveredDrawnCard = useReadingStore((state) => state.clearHoveredDrawnCard);
+  const selectedShuffleStyle = useSettingsStore((state) => state.shuffleStyle);
   const size = useThree((state) => state.size);
   const profile = useRenderProfile();
   const spread = SPREADS[spreadId];
@@ -63,6 +68,7 @@ export function ReadingScene({ deck, textures }: ReadingSceneProps) {
     () => ({
       phase: { current: 'question' },
       shuffleT: { current: 0 },
+      shuffleStyle: { current: DEFAULT_SHUFFLE_STYLE },
       stackAnchor: { current: { x: 0, y: 0.1, z: 0.35, rx: 0.06, ry: 0, rz: 0 } },
       fanLayout: { current: SPREADS.three.fan },
       fanOrder: { current: new Map<string, number>() },
@@ -103,6 +109,8 @@ export function ReadingScene({ deck, textures }: ReadingSceneProps) {
         shuffleStartRef.current = performance.now();
         shuffleDoneRef.current = false;
         motion.shuffleT.current = 0;
+        // 风格在每次洗牌开始时锁定，设置中心会等本轮结束后才允许切换。
+        motion.shuffleStyle.current = selectedShuffleStyle;
       }
     }
     if (phase !== 'shuffle') return;
@@ -137,7 +145,10 @@ export function ReadingScene({ deck, textures }: ReadingSceneProps) {
               index={index}
               total={deck.cards.length}
               interactive={interactive}
+              inspectable={drawnMap.has(card.id) && (phase === 'draw' || phase === 'reveal')}
               onPick={drawCard}
+              onInspectStart={setHoveredDrawnCard}
+              onInspectEnd={clearHoveredDrawnCard}
             />
           );
         })}

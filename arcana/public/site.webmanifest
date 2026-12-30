@@ -1,0 +1,15 @@
+{
+  "name": "ARCANA · 古籍塔罗",
+  "short_name": "ARCANA",
+  "description": "五套公有领域历史塔罗牌组，3D 星盘洗牌与中文解读。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#080605",
+  "theme_color": "#0b0907",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

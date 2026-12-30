@@ -18,33 +18,6 @@ export interface TarotCard {
   sourceFile?: string;
 }
 
-export interface CardMeaning {
-  keywords: string[];
-  meaning: string;
-  love?: string;
-  career?: string;
-  finance?: string;
-  relationship?: string;
-  advice?: string;
-}
-
-export interface MeaningEntry {
-  id: string;
-  name: string;
-  englishName: string;
-  number: string;
-  group: 'major' | 'minor';
-  suit: string;
-  suitName?: string;
-  tags: string[];
-  upright: CardMeaning;
-  reversed: CardMeaning;
-  symbolism: string;
-  learningTip: string;
-}
-
-export type MeaningBook = Record<string, MeaningEntry>;
-
 export interface DeckSource {
   name: string;
   license: string;
