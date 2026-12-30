@@ -103,6 +103,7 @@ export function useGestureController({
       if (cleaned) return;
       cleaned = true;
       cancelled = true;
+      document.removeEventListener('visibilitychange', startWhenVisible);
       if (animationFrame) window.cancelAnimationFrame(animationFrame);
       interpreterRef.current.reset();
       const video = videoRef.current;
@@ -122,7 +123,6 @@ export function useGestureController({
     }
 
     setStatus('loading');
-    setDetail('正在请求摄像头权限，并准备本地手势模型。');
     setPose('none');
 
     const start = async () => {
@@ -220,14 +220,26 @@ export function useGestureController({
       animationFrame = window.requestAnimationFrame(tick);
     };
 
-    start().catch((error: unknown) => {
-      cleanup();
-      if (sessionRef.current !== session) return;
-      const failure = errorMessage(error);
-      setStatus(failure.status);
-      setDetail(failure.detail);
-      setPose('none');
-    });
+    function startWhenVisible() {
+      if (cancelled || document.hidden) return;
+      document.removeEventListener('visibilitychange', startWhenVisible);
+      setDetail('正在请求摄像头权限，并准备本地手势模型。');
+      void start().catch((error: unknown) => {
+        cleanup();
+        if (sessionRef.current !== session) return;
+        const failure = errorMessage(error);
+        setStatus(failure.status);
+        setDetail(failure.detail);
+        setPose('none');
+      });
+    }
+
+    if (document.hidden) {
+      setDetail('切回页面后将启动摄像头手势识别。');
+      document.addEventListener('visibilitychange', startWhenVisible);
+    } else {
+      startWhenVisible();
+    }
     return cleanup;
   }, [enabled, attempt]);
 

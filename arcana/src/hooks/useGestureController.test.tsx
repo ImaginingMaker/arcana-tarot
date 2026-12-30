@@ -132,6 +132,35 @@ describe('useGestureController', () => {
     expect(track.stop).toHaveBeenCalledTimes(1);
   });
 
+  it('后台打开时等待页面可见，且只启动一次', async () => {
+    const { stream } = makeStream();
+    const getUserMedia = vi.fn(async () => stream);
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } });
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    render(<Harness />);
+    expect(getUserMedia).not.toHaveBeenCalled();
+    expect(gestureMock.create).not.toHaveBeenCalled();
+
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event('visibilitychange'));
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('ready'));
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+  });
+
+  it('后台等待时关闭开关，返回页面后不再申请摄像头', () => {
+    const getUserMedia = vi.fn();
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } });
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const { rerender } = render(<Harness />);
+    rerender(<Harness enabled={false} />);
+
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event('visibilitychange'));
+    expect(getUserMedia).not.toHaveBeenCalled();
+    expect(screen.getByTestId('status').textContent).toBe('off');
+  });
+
   it('拒绝权限时显示明确状态，不会启动检测循环', async () => {
     const getUserMedia = vi.fn(async () => {
       throw new DOMException('Denied', 'NotAllowedError');
