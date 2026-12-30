@@ -183,4 +183,33 @@ describe('RevealOverlay', () => {
     expect(entries[2].textContent).toContain('Arcana 21');
     expect(entries[2].textContent).toContain('逆位');
   });
+
+  it('放大牌阵按钮切换牌阵放大状态', () => {
+    seedReadingState({
+      phase: 'reveal',
+      deckId: rws.id,
+      spreadId: 'three',
+      drawn: rwsDrawn,
+    });
+    render(<RevealOverlay deck={rws} />);
+    const zoom = screen.getByRole('button', { name: '放大牌阵' });
+    expect(zoom.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(zoom);
+    expect(useReadingStore.getState().spreadZoomed).toBe(true);
+    const restore = screen.getByRole('button', { name: '还原牌阵' });
+    expect(restore.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(restore);
+    expect(useReadingStore.getState().spreadZoomed).toBe(false);
+  });
+
+  it('无 3D 场景时隐藏放大牌阵按钮', () => {
+    seedReadingState({
+      phase: 'reveal',
+      deckId: rws.id,
+      spreadId: 'three',
+      drawn: rwsDrawn,
+    });
+    render(<RevealOverlay deck={rws} canZoomSpread={false} />);
+    expect(screen.queryByRole('button', { name: /放大牌阵/ })).toBeNull();
+  });
 });

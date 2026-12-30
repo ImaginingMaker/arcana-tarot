@@ -71,6 +71,9 @@ export function TarotCanvas({ deck, textures, onCoversReady, onCoversError, cove
         dpr={[1, profile.dpr]}
         gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
         camera={{ fov: 40, near: 0.1, far: 80, position: [0, 0.5, 9.4] }}
+        onPointerMissed={(event) => {
+          if (event.type === 'click') useReadingStore.getState().clearSpreadFocus();
+        }}
         onCreated={({ gl }) => {
           configureTextureQuality(gl);
           gl.toneMapping = THREE.ACESFilmicToneMapping;

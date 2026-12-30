@@ -329,3 +329,106 @@ describe('抽牌后的悬停状态', () => {
     expect(getState().hoveredDrawnCardId).toBeNull();
   });
 });
+
+describe('抽牌序号提示与牌阵放大', () => {
+  beforeEach(() => {
+    getState().enterDeck('rider-waite');
+    getState().beginShuffle();
+    getState().finishShuffle();
+  });
+
+  it('每次抽牌记录第几张，随机代抽同样生效', () => {
+    const order = getState().deckOrder;
+    getState().drawCard(order[0]);
+    expect(getState().drawNotice).toEqual({ cardId: order[0], order: 0 });
+    getState().drawRandom();
+    const second = getState().drawn[1].cardId;
+    expect(getState().drawNotice).toEqual({ cardId: second, order: 1 });
+    getState().clearDrawNotice();
+    expect(getState().drawNotice).toBeNull();
+  });
+
+  it('抽牌阶段点击已抽牌只固定字幕，不放大牌阵', () => {
+    getState().drawRandom();
+    const first = getState().drawn[0].cardId;
+    getState().selectDrawnCard(first);
+    expect(getState().selectedDrawnCardId).toBe(first);
+    expect(getState().spreadZoomed).toBe(false);
+    expect(getState().drawNotice).toBeNull();
+
+    getState().selectDrawnCard(first);
+    expect(getState().selectedDrawnCardId).toBeNull();
+
+    getState().selectDrawnCard('not-drawn');
+    expect(getState().selectedDrawnCardId).toBeNull();
+  });
+
+  it('解读阶段点击已抽牌放大牌阵，切换与再次点击正确还原', () => {
+    for (let i = 0; i < 3; i += 1) getState().drawRandom();
+    getState().reveal();
+    const [first, second] = getState().drawn.map((item) => item.cardId);
+    getState().selectDrawnCard(first);
+    expect(getState().selectedDrawnCardId).toBe(first);
+    expect(getState().spreadZoomed).toBe(true);
+
+    getState().selectDrawnCard(second);
+    expect(getState().selectedDrawnCardId).toBe(second);
+    expect(getState().spreadZoomed).toBe(true);
+
+    getState().selectDrawnCard(second);
+    expect(getState().selectedDrawnCardId).toBeNull();
+    expect(getState().spreadZoomed).toBe(false);
+  });
+
+  it('放大牌阵开关只在解读阶段生效，并可清除焦点', () => {
+    getState().drawRandom();
+    getState().toggleSpreadZoom();
+    expect(getState().spreadZoomed).toBe(false);
+
+    for (let i = 0; i < 2; i += 1) getState().drawRandom();
+    getState().reveal();
+    getState().toggleSpreadZoom();
+    expect(getState().spreadZoomed).toBe(true);
+    getState().toggleSpreadZoom();
+    expect(getState().spreadZoomed).toBe(false);
+
+    const first = getState().drawn[0].cardId;
+    getState().selectDrawnCard(first);
+    getState().clearSpreadFocus();
+    expect(getState().selectedDrawnCardId).toBeNull();
+    expect(getState().spreadZoomed).toBe(false);
+  });
+
+  it('进入解读、重新洗牌、再提问与返回牌组都会清理焦点与提示', () => {
+    for (let i = 0; i < 3; i += 1) getState().drawRandom();
+    const first = getState().drawn[0].cardId;
+    getState().selectDrawnCard(first);
+    expect(getState().selectedDrawnCardId).toBe(first);
+    getState().reveal();
+    expect(getState().drawNotice).toBeNull();
+    expect(getState().selectedDrawnCardId).toBeNull();
+    expect(getState().spreadZoomed).toBe(false);
+
+    getState().selectDrawnCard(first);
+    expect(getState().spreadZoomed).toBe(true);
+    getState().redraw();
+    expect(getState().selectedDrawnCardId).toBeNull();
+    expect(getState().spreadZoomed).toBe(false);
+
+    getState().finishShuffle();
+    getState().drawRandom();
+    getState().askAgain();
+    expect(getState().selectedDrawnCardId).toBeNull();
+    expect(getState().spreadZoomed).toBe(false);
+    expect(getState().drawNotice).toBeNull();
+
+    getState().enterDeck('rider-waite');
+    getState().beginShuffle();
+    getState().finishShuffle();
+    getState().drawRandom();
+    getState().backToDecks();
+    expect(getState().drawNotice).toBeNull();
+    expect(getState().selectedDrawnCardId).toBeNull();
+    expect(getState().spreadZoomed).toBe(false);
+  });
+});

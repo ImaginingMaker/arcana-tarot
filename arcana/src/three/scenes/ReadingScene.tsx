@@ -1,3 +1,4 @@
+import { Html } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { SHUFFLE_DURATION } from '../../config';
@@ -17,6 +18,7 @@ import { SparkBursts } from '../environment/SparkBursts';
 import type { ReadingMotion } from '../ReadingMotionContext';
 import { ReadingMotionContext } from '../ReadingMotionContext';
 import { useRenderProfile } from '../RenderProfileContext';
+import { slotExtent } from '../spreadFraming';
 import type { DeckTextures } from '../textures';
 
 interface ReadingSceneProps {
@@ -58,6 +60,9 @@ export function ReadingScene({ deck, textures }: ReadingSceneProps) {
   const drawCard = useReadingStore((state) => state.drawCard);
   const setHoveredDrawnCard = useReadingStore((state) => state.setHoveredDrawnCard);
   const clearHoveredDrawnCard = useReadingStore((state) => state.clearHoveredDrawnCard);
+  const selectDrawnCard = useReadingStore((state) => state.selectDrawnCard);
+  const spreadZoomed = useReadingStore((state) => state.spreadZoomed);
+  const selectedDrawnCardId = useReadingStore((state) => state.selectedDrawnCardId);
   const selectedShuffleStyle = useSettingsStore((state) => state.shuffleStyle);
   const size = useThree((state) => state.size);
   const profile = useRenderProfile();
@@ -147,11 +152,34 @@ export function ReadingScene({ deck, textures }: ReadingSceneProps) {
               interactive={interactive}
               inspectable={drawnMap.has(card.id) && (phase === 'draw' || phase === 'reveal')}
               onPick={drawCard}
+              onSelect={selectDrawnCard}
               onInspectStart={setHoveredDrawnCard}
               onInspectEnd={clearHoveredDrawnCard}
             />
           );
         })}
+      {phase === 'reveal' && spreadZoomed
+        ? drawn.map((item, order) => {
+            const slot = spread.slots[order];
+            if (!slot) return null;
+            const { halfHeight } = slotExtent(slot);
+            return (
+              <Html
+                key={`ordinal-${item.cardId}`}
+                position={[slot.position[0], slot.position[1] - halfHeight - 0.06, slot.position[2] + 0.06]}
+                center
+                wrapperClass="spread-label"
+                pointerEvents="none"
+                zIndexRange={[2, 0]}
+                style={{ pointerEvents: 'none' }}
+              >
+                <span className={`spread-ordinal ${selectedDrawnCardId === item.cardId ? 'is-selected' : ''}`}>
+                  第 {order + 1} 张
+                </span>
+              </Html>
+            );
+          })
+        : null}
       <SparkBursts />
       <CameraRig mode="reading" />
     </ReadingMotionContext.Provider>

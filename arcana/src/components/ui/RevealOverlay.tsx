@@ -179,15 +179,19 @@ interface RevealOverlayProps {
   deck: DeckDefinition;
   failedCards?: string[];
   onRetryCard?: (cardId: string) => void;
+  /** 无 WebGL 时没有 3D 牌阵可放大。 */
+  canZoomSpread?: boolean;
 }
 
-export function RevealOverlay({ deck, failedCards = [], onRetryCard }: RevealOverlayProps) {
+export function RevealOverlay({ deck, failedCards = [], onRetryCard, canZoomSpread = true }: RevealOverlayProps) {
   const drawn = useReadingStore((state) => state.drawn);
   const spreadId = useReadingStore((state) => state.spreadId);
   const question = useReadingStore((state) => state.question);
   const redraw = useReadingStore((state) => state.redraw);
   const askAgain = useReadingStore((state) => state.askAgain);
   const backToDecks = useReadingStore((state) => state.backToDecks);
+  const spreadZoomed = useReadingStore((state) => state.spreadZoomed);
+  const toggleSpreadZoom = useReadingStore((state) => state.toggleSpreadZoom);
   const isMobile = useMediaQuery('(max-width: 720px)');
   const [expanded, setExpanded] = useState(() => !matchesMedia('(max-width: 720px)'));
   const [focusedCardId, setFocusedCardId] = useState<string | null>(null);
@@ -303,6 +307,20 @@ export function RevealOverlay({ deck, failedCards = [], onRetryCard }: RevealOve
         </div>
 
         <footer className="reveal__footer">
+          {canZoomSpread && drawn.length > 0 ? (
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              aria-pressed={spreadZoomed}
+              onClick={() => {
+                // 移动端先收起底部抽屉，放大后的牌阵才有完整可视区域。
+                if (isMobile) setExpanded(false);
+                toggleSpreadZoom();
+              }}
+            >
+              {spreadZoomed ? '还原牌阵' : '放大牌阵'}
+            </button>
+          ) : null}
           <button type="button" className="btn btn--ghost btn--sm" onClick={askAgain}>
             重新提问
           </button>

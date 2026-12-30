@@ -214,6 +214,7 @@ export default function App() {
           deck={deck}
           failedCards={assets.failedCards}
           onRetryCard={(cardId) => assets.ensureCards([cardId])}
+          canZoomSpread={!sceneUnavailable}
         />
       )}
 

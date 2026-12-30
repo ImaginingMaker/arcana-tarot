@@ -16,6 +16,9 @@ export function resetReadingStore(): void {
     deckOrder: [],
     drawn: [],
     hoveredDrawnCardId: null,
+    drawNotice: null,
+    selectedDrawnCardId: null,
+    spreadZoomed: false,
   });
 }
 
@@ -29,6 +32,9 @@ export function seedReadingState(patch: {
   drawn?: DrawnCard[];
   activeDeckId?: string;
   enteringDeck?: boolean;
+  drawNotice?: { cardId: string; order: number } | null;
+  selectedDrawnCardId?: string | null;
+  spreadZoomed?: boolean;
 }): void {
   useReadingStore.setState({
     ...patch,
@@ -38,6 +44,9 @@ export function seedReadingState(patch: {
     deckOrder: patch.deckOrder ?? [],
     drawn: patch.drawn ?? [],
     hoveredDrawnCardId: null,
+    drawNotice: patch.drawNotice ?? null,
+    selectedDrawnCardId: patch.selectedDrawnCardId ?? null,
+    spreadZoomed: patch.spreadZoomed ?? false,
     activeDeckId: patch.activeDeckId ?? DEFAULT_DECK_ID,
     enteringDeck: patch.enteringDeck ?? false,
   });

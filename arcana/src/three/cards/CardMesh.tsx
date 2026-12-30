@@ -20,6 +20,8 @@ interface CardMeshProps {
   /** 抽牌后允许鼠标悬停查看牌名与放大。 */
   inspectable: boolean;
   onPick: (cardId: string) => void;
+  /** 点击已抽中的牌：显示牌位序号并在解读阶段放大牌阵。 */
+  onSelect: (cardId: string) => void;
   onInspectStart: (cardId: string) => void;
   onInspectEnd: (cardId: string) => void;
 }
@@ -53,6 +55,7 @@ export function CardMesh({
   interactive,
   inspectable,
   onPick,
+  onSelect,
   onInspectStart,
   onInspectEnd,
 }: CardMeshProps) {
@@ -167,11 +170,14 @@ export function CardMesh({
 
   const handleClick = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
-    if (!canPick()) return;
-    hoveredRef.current = false;
-    inspectHoveredRef.current = false;
-    document.body.style.cursor = '';
-    onPick(card.id);
+    if (canPick()) {
+      hoveredRef.current = false;
+      inspectHoveredRef.current = false;
+      document.body.style.cursor = '';
+      onPick(card.id);
+      return;
+    }
+    if (inspectable && canInspect()) onSelect(card.id);
   };
 
   useFrame((state, delta) => {

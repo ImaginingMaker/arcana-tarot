@@ -7,6 +7,12 @@ export interface DrawnCard {
   reversed: boolean;
 }
 
+export interface DrawNotice {
+  cardId: string;
+  /** 抽牌序号，从 0 开始，对应牌阵槽位。 */
+  order: number;
+}
+
 export interface DrawnTarget {
   slot: SpreadSlot;
   reversed: boolean;
