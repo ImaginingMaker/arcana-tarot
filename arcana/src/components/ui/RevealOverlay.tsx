@@ -8,6 +8,7 @@ import { matchesMedia, useMediaQuery } from '../../hooks/useMediaQuery';
 import { buildReadingSummary } from '../../lib/readingSummary';
 import { useReadingStore } from '../../store/useReadingStore';
 import type { DeckDefinition, TarotCard } from '../../types/tarot';
+import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PlusIcon } from './icons';
 import { CornerMarks } from './Ornaments';
 
 interface LazyCardImageProps {
@@ -139,7 +140,7 @@ function ReadingEntry({ index, card, reversed, slot, imagery, note, onFocus }: R
           >
             {detailsOpen ? '收起详细解读' : '查看详细解读'}
             <span className="reading-entry__toggle-mark" aria-hidden="true">
-              {detailsOpen ? '−' : '+'}
+              {detailsOpen ? <MinusIcon size={10} strokeWidth={2.2} /> : <PlusIcon size={10} strokeWidth={2.2} />}
             </span>
           </button>
           {detailsOpen ? (
@@ -247,7 +248,7 @@ export function RevealOverlay({ deck, failedCards = [], onRetryCard }: RevealOve
           >
             <span className="reveal__sheet-handle" />
             {expanded ? '收起解读 · 查看牌阵' : '展开解读'}
-            <span aria-hidden="true">{expanded ? '⌄' : '⌃'}</span>
+            {expanded ? <ChevronDownIcon size={16} /> : <ChevronUpIcon size={16} />}
           </button>
         ) : null}
         <header className="reveal__header">

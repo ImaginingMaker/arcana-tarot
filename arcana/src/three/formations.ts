@@ -1,6 +1,7 @@
+import { CARD_STACK_GAP } from '../config';
 import type { ShuffleStyleId } from '../data/shuffleStyles';
 import type { FanLayout } from '../data/spreads';
-import { clamp, easeInOutCubic, hash01, lerp, smoothstep } from '../lib/math';
+import { clamp, easeInOutCubic, hash01, lerp, shortestAngleDelta, smoothstep } from '../lib/math';
 
 export interface CardTransform {
   pos: [number, number, number];
@@ -22,11 +23,42 @@ export function stackTransform(index: number, count: number, anchor: StackAnchor
   const jx = (hash01(index, 1) - 0.5) * 0.03;
   const jy = (hash01(index, 2) - 0.5) * 0.03;
   const jr = (hash01(index, 3) - 0.5) * 0.03;
-  const z = anchor.z + (index - count / 2) * 0.0028;
+  const z = anchor.z + (index - count / 2) * CARD_STACK_GAP;
   return {
     pos: [anchor.x + jx, anchor.y + jy, z],
     rot: [anchor.rx, anchor.ry, anchor.rz + jr],
     scale: 1,
+  };
+}
+
+/** 收拢只改变归位路径和基础朝向，不再叠加额外翻转；最终各回自己的层位。 */
+function gatherToStack(
+  stack: CardTransform,
+  orbit: CardTransform,
+  tt: number,
+  rank: number,
+  start: number,
+  stagger: number,
+  lift: number,
+): CardTransform {
+  const delay = start + (1 - rank) * stagger;
+  const gather = easeInOutCubic(clamp((tt - delay) / 0.24));
+  const arc = Math.sin(gather * Math.PI);
+  return {
+    pos: [
+      lerp(orbit.pos[0], stack.pos[0], gather),
+      lerp(orbit.pos[1], stack.pos[1], gather) + arc * lift,
+      lerp(orbit.pos[2], stack.pos[2], gather) + arc * (1.2 + rank * 1.3),
+    ],
+    rot:
+      gather === 1
+        ? [...stack.rot]
+        : [
+            orbit.rot[0] + shortestAngleDelta(orbit.rot[0], stack.rot[0]) * gather,
+            orbit.rot[1] + shortestAngleDelta(orbit.rot[1], stack.rot[1]) * gather,
+            orbit.rot[2] + shortestAngleDelta(orbit.rot[2], stack.rot[2]) * gather,
+          ],
+    scale: lerp(orbit.scale, 1, gather),
   };
 }
 
@@ -55,7 +87,6 @@ function astrolabeTransform(index: number, count: number, t: number, anchor: Sta
   const stagger = h * 0.04;
   const tt = clamp((t - stagger) / 0.96);
   const launch = easeInOutCubic(clamp(tt / 0.2));
-  const gather = easeInOutCubic(clamp((tt - 0.64) / 0.2));
 
   const spin = tt * Math.PI * 2 * (ring === 0 ? 1.45 : -1.2);
   const angle = baseAngle + spin;
@@ -72,26 +103,17 @@ function astrolabeTransform(index: number, count: number, t: number, anchor: Sta
     angle - Math.PI / 2 + 0.06 * Math.sin(index * 1.3 + tt * 5),
   ];
 
-  let x = lerp(stack.pos[0], ox, launch);
-  let y = lerp(stack.pos[1], oy, launch);
-  let z = lerp(stack.pos[2], oz, launch);
-  let rx = lerp(stack.rot[0], orbitRot[0], launch);
-  let ry = lerp(stack.rot[1], orbitRot[1], launch);
-  let rz = lerp(stack.rot[2], orbitRot[2], launch);
-
-  if (gather > 0) {
-    const arc = Math.sin(gather * Math.PI);
-    x = lerp(x, stack.pos[0], gather);
-    y = lerp(y, stack.pos[1], gather) + arc * 1.35;
-    z = lerp(z, stack.pos[2], gather) + arc * 0.7;
-    rx = lerp(rx, stack.rot[0], gather);
-    ry = lerp(ry, stack.rot[1], gather) + arc * Math.PI * 1.5;
-    rz = lerp(rz, stack.rot[2], gather) - arc * Math.PI * 0.6;
-  }
+  const x = lerp(stack.pos[0], ox, launch);
+  const y = lerp(stack.pos[1], oy, launch);
+  const z = lerp(stack.pos[2], oz, launch);
+  const rx = lerp(stack.rot[0], orbitRot[0], launch);
+  const ry = lerp(stack.rot[1], orbitRot[1], launch);
+  const rz = lerp(stack.rot[2], orbitRot[2], launch);
 
   const settle = smoothstep(0.86, 1, tt);
   const scale = 1 + Math.sin(settle * Math.PI) * 0.02;
-  return { pos: [x, y, z], rot: [rx, ry, rz], scale };
+  const rank = perRing > 1 ? slotInRing / (perRing - 1) : 0.5;
+  return gatherToStack(stack, { pos: [x, y, z], rot: [rx, ry, rz], scale }, tt, rank, 0.63, 0.11, 1.25);
 }
 
 function cascadeTransform(index: number, count: number, t: number, anchor: StackAnchor): CardTransform {
@@ -117,25 +139,22 @@ function cascadeTransform(index: number, count: number, t: number, anchor: Stack
     side * (angle * 0.45 + 0.3 + sway * 0.08),
   ];
 
-  let x = lerp(stack.pos[0], ox, launch);
-  let y = lerp(stack.pos[1], oy, launch);
-  let z = lerp(stack.pos[2], oz, launch);
-  let rx = lerp(stack.rot[0], orbitRot[0], launch);
-  let ry = lerp(stack.rot[1], orbitRot[1], launch);
-  let rz = lerp(stack.rot[2], orbitRot[2], launch);
+  const x = lerp(stack.pos[0], ox, launch);
+  const y = lerp(stack.pos[1], oy, launch);
+  const z = lerp(stack.pos[2], oz, launch);
+  const rx = lerp(stack.rot[0], orbitRot[0], launch);
+  const ry = lerp(stack.rot[1], orbitRot[1], launch);
+  const rz = lerp(stack.rot[2], orbitRot[2], launch);
 
-  const start = 0.66 + (1 - lane) * 0.12;
-  const gather = easeInOutCubic(clamp((tt - start) / 0.22));
-  if (gather > 0) {
-    const arc = Math.sin(gather * Math.PI);
-    x = lerp(x, stack.pos[0], gather);
-    y = lerp(y, stack.pos[1], gather) + arc * 1.05;
-    z = lerp(z, stack.pos[2], gather) + arc * 0.55;
-    rx = lerp(rx, stack.rot[0], gather);
-    ry = lerp(ry, stack.rot[1], gather) + arc * Math.PI * 1.3;
-    rz = lerp(rz, stack.rot[2], gather) - arc * 0.8;
-  }
-  return { pos: [x, y, z], rot: [rx, ry, rz], scale: 1 + Math.sin(easeInOutCubic(clamp(tt)) * Math.PI) * 0.025 };
+  return gatherToStack(
+    stack,
+    { pos: [x, y, z], rot: [rx, ry, rz], scale: 1 + Math.sin(easeInOutCubic(clamp(tt)) * Math.PI) * 0.025 },
+    tt,
+    lane,
+    0.6,
+    0.14,
+    1,
+  );
 }
 
 function vortexTransform(index: number, count: number, t: number, anchor: StackAnchor): CardTransform {
@@ -156,25 +175,16 @@ function vortexTransform(index: number, count: number, t: number, anchor: StackA
     angle * 0.62 + Math.sin(angle * 1.8) * 0.2,
   ];
 
-  let x = lerp(stack.pos[0], ox, launch);
-  let y = lerp(stack.pos[1], oy, launch);
-  let z = lerp(stack.pos[2], oz, launch);
-  let rx = lerp(stack.rot[0], orbitRot[0], launch);
-  let ry = lerp(stack.rot[1], orbitRot[1], launch);
-  let rz = lerp(stack.rot[2], orbitRot[2], launch);
+  const x = lerp(stack.pos[0], ox, launch);
+  const y = lerp(stack.pos[1], oy, launch);
+  const z = lerp(stack.pos[2], oz, launch);
+  const rx = lerp(stack.rot[0], orbitRot[0], launch);
+  const ry = lerp(stack.rot[1], orbitRot[1], launch);
+  const rz = lerp(stack.rot[2], orbitRot[2], launch);
 
-  const gather = easeInOutCubic(clamp((tt - 0.66) / 0.2));
-  if (gather > 0) {
-    const arc = Math.sin(gather * Math.PI);
-    x = lerp(x, stack.pos[0], gather);
-    y = lerp(y, stack.pos[1], gather) + arc * 1.5;
-    z = lerp(z, stack.pos[2], gather) + arc * 0.6;
-    rx = lerp(rx, stack.rot[0], gather);
-    ry = lerp(ry, stack.rot[1], gather) + arc * Math.PI * 1.8;
-    rz = lerp(rz, stack.rot[2], gather) - arc * Math.PI * 0.4;
-  }
   const scale = 1 + Math.sin(smoothstep(0.82, 1, tt) * Math.PI) * 0.025;
-  return { pos: [x, y, z], rot: [rx, ry, rz], scale };
+  const rank = count > 1 ? index / (count - 1) : 0.5;
+  return gatherToStack(stack, { pos: [x, y, z], rot: [rx, ry, rz], scale }, tt, rank, 0.64, 0.12, 1.35);
 }
 
 function overhandTransform(index: number, count: number, t: number, anchor: StackAnchor): CardTransform {
@@ -194,25 +204,22 @@ function overhandTransform(index: number, count: number, t: number, anchor: Stac
     -fanAngle * 0.78,
   ];
 
-  let x = lerp(stack.pos[0], ox, launch);
-  let y = lerp(stack.pos[1], oy, launch);
-  let z = lerp(stack.pos[2], oz, launch);
-  let rx = lerp(stack.rot[0], orbitRot[0], launch);
-  let ry = lerp(stack.rot[1], orbitRot[1], launch);
-  let rz = lerp(stack.rot[2], orbitRot[2], launch);
+  const x = lerp(stack.pos[0], ox, launch);
+  const y = lerp(stack.pos[1], oy, launch);
+  const z = lerp(stack.pos[2], oz, launch);
+  const rx = lerp(stack.rot[0], orbitRot[0], launch);
+  const ry = lerp(stack.rot[1], orbitRot[1], launch);
+  const rz = lerp(stack.rot[2], orbitRot[2], launch);
 
-  const start = 0.54 + (1 - norm) * 0.18;
-  const gather = easeInOutCubic(clamp((tt - start) / 0.24));
-  if (gather > 0) {
-    const arc = Math.sin(gather * Math.PI);
-    x = lerp(x, stack.pos[0], gather) - arc * 0.3 * (norm - 0.5);
-    y = lerp(y, stack.pos[1], gather) + arc * 1.25;
-    z = lerp(z, stack.pos[2], gather) + arc * 0.5;
-    rx = lerp(rx, stack.rot[0], gather);
-    ry = lerp(ry, stack.rot[1], gather) + arc * Math.PI * 1.25;
-    rz = lerp(rz, stack.rot[2], gather) + arc * 0.55;
-  }
-  return { pos: [x, y, z], rot: [rx, ry, rz], scale: 1 + Math.sin(smoothstep(0.86, 1, tt) * Math.PI) * 0.02 };
+  return gatherToStack(
+    stack,
+    { pos: [x, y, z], rot: [rx, ry, rz], scale: 1 + Math.sin(smoothstep(0.86, 1, tt) * Math.PI) * 0.02 },
+    tt,
+    norm,
+    0.54,
+    0.18,
+    1.2,
+  );
 }
 
 /**

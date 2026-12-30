@@ -13,6 +13,7 @@
 - **完整流程**：选牌组 → 提问与选牌阵（单张指引 / 时间之流 / 凯尔特十字）→ 星环洗牌 → 3D 扇面抽牌（含逆位）→ 中文解读卷轴。
 - **设置中心**：右上角设置入口提供四种 3D 洗牌动画风格（星盘双环 / 双流瀑布 / 银河旋涡 / 古典展扇），选择即时保存在当前浏览器，并于下一次洗牌生效。
 - **抽牌悬停提示**：抽牌后可把鼠标移到 3D 牌面上，牌面会抬升发光并动画放大，底部浮出牌位、牌名与正逆位提示。
+- **可选摄像头手势**：设置中默认关闭，开启后显示分场景引导；摄像头画面默认收起，主动展开才在左下角显示。左右挥动切换牌组、捏合确认/洗牌、握拳随机抽牌；多帧确认与释放重武装避免连发，MediaPipe 在专用 Worker 中本地推理，不录音、不保存、不上传。
 - **好读的解读**：解读面板先给出整体结论（牌位叙事、正逆位、大牌比例、元素分布与经典牌对），每张牌默认只显示一句日常化简读；点击「查看详细解读」再展开画面象征、牌意展开、可执行的一小步与留给自己的问题。
 - **线性牌组轮播**：不循环、不交换首尾槽位；带质量的弹簧动画、行进中的卡牌惯性后仰/抬升、镜头后拉与回压，落定有厚重感。
 - **3D 渲染**：自定义卡片几何、程序化星盘纹理、金色尘埃、Bloom 后处理、动态镜头与进牌动画。
@@ -20,7 +21,7 @@
 - **首屏资源门控与懒加载**：首屏仅加载 5 张必要封面、字体与 3D 星盘，显示真实进度后才淡出；进入牌组只取共享牌背，抽中后按需加载对应正面；大图异步解码，失败可单张重试。
 - **移动端清晰度策略**：手机上 3D 画布以最高 2.5x DPR 渲染，开启抗锯齿并关闭 Bloom；所有牌面与封面由 1086×1862 等原始扫描按原图上限输出为最高 1862px 高度的 WebP（q90，低清源片不强行放大），3D 纹理与 HTML 大图共用同一高清源；5 张封面首屏常驻解码复用，其余正面牌图仅在抽中时请求。
 - **无 WebGL 降级**：浏览器不支持 3D 时仍可通过 78 张牌背选择、抽牌并阅读完整解读。
-- **工程化**：TypeScript 严格模式、Vite 8、Vitest + Testing Library（27 个测试文件 / 166 个用例）、Biome 规范检查、一键 `npm run verify`。
+- **工程化**：TypeScript 严格模式、Vite 8、Vitest + Testing Library（34 个测试文件 / 193 个用例）、Biome 规范检查、一键 `npm run verify`。
 
 ## 技术栈
 
@@ -31,6 +32,7 @@
 | 状态 | zustand 5 |
 | 字体 | @fontsource/cinzel · @fontsource/cormorant-garamond（本地打包 Latin 子集） |
 | 样式 | 自建 CSS 设计令牌（tokens / base / overlays） |
+| 本地手势识别 | @mediapipe/tasks-vision 1.5.0 · Hand Landmarker（21 点，同源 wasm / 模型） |
 | 测试与规范 | Vitest 5 · @testing-library/react · jsdom · @vitest/coverage-v8 · Biome 2 · json5 |
 
 ## 目录结构
@@ -38,11 +40,14 @@
 ```text
 arcana/
 ├── public/decks/                 # 生成的 WebP 牌图（cards/、cover、back）
+├── public/mediapipe/             # 本地 MediaPipe wasm 与 Apache-2.0 许可证
+├── public/models/                # Hand Landmarker 本地模型
 ├── scripts/prepare-decks.py      # 牌图与牌组元数据生成脚本（Pillow + JSON5 静态解析）
 ├── src/
 │   ├── components/ui/            # 各阶段覆盖层（选牌、提问、洗牌、抽牌、解读）与启动门控
 │   ├── data/                     # 牌组元数据、牌阵、洗牌风格定义、中文简读 / 详解数据
-│   ├── hooks/                    # 首屏资源、按需牌面、媒体查询、手势、渲染分级
+│   ├── gestures/                 # 21 点手势状态机、动作映射、Worker 推理与帧转让
+│   ├── hooks/                    # 首屏资源、按需牌面、摄像头生命周期、媒体查询、触控
 │   ├── lib/                      # 数学、加密随机与牌阵总论生成
 │   ├── store/                    # 占卜状态机与持久化设置（选牌→提问→洗牌→抽牌→解读）
 │   ├── styles/                   # 设计令牌与样式
@@ -63,7 +68,7 @@ npm run verify     # lint + format + typecheck + test + build
 npm run prepare:decks  # 重新从 引用/ 素材生成牌图与元数据（需本地存在参考仓库）
 ```
 
-部署到 Vercel 时，项目 **Root Directory** 选择 `arcana`，Framework Preset 为 Vite，构建命令 `npm run build`，输出目录 `dist`。`vercel.json` 为带哈希的静态资源设置一年 immutable 缓存，为 `/decks/` 牌图设置一天浏览器缓存与七天 CDN 缓存（含 stale-while-revalidate）。
+部署到 Vercel 时，项目 **Root Directory** 选择 `arcana`，Framework Preset 为 Vite，构建命令 `npm run build`，输出目录 `dist`。`vercel.json` 为带哈希的静态资源设置一年 immutable 缓存，为 `/decks/` 牌图及 `/models/`、`/mediapipe/` 手势资源设置一天浏览器缓存与七天 CDN 缓存（含 stale-while-revalidate）。摄像头 API 仅在 HTTPS 或 localhost 下可用；模型和 wasm 在开启手势后按需加载。
 
 ## 素材与资源来源
 
@@ -98,6 +103,13 @@ npm run prepare:decks  # 重新从 引用/ 素材生成牌图与元数据（需�
 - [strawberrynine/tarot-archive](https://github.com/strawberrynine/tarot-archive)：早期中文牌义结构调研参考（运行时不再使用其文本）
 - [daman-ovo-0404/tarot-skill](https://github.com/daman-ovo-0404/tarot-skill)、[nonebot 塔罗插件](https://github.com/MinatoAquaCrews/nonebot_plugin_tarot)：牌阵结构、日常化简读语气与反思问题设计参考（未直接复制其受限插画）
 
+### 摄像头手势推理
+
+- **MediaPipe Tasks Vision 1.5.0** 与 **Hand Landmarker Full（float16）**：均使用 Apache-2.0 许可证。运行时库通过 npm 安装，wasm 与许可证固化在 `public/mediapipe/`，[官方模型](https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full) 固化在 `public/models/hand_landmarker.task`，运行时不访问 CDN。
+- 镜像摄像头画面**默认收起**，只在用户主动展开后显示；视频只在内存中用于本地推理，不录音、不保存画面或 landmarks，也不上传。关闭开关、离开页面或卸载时会停止媒体轨道并释放推理器。
+- MediaPipe 在专用 Worker 中执行，主线程只捕获并转让 VideoFrame，采用单路在途请求，Worker 始终在 finally 中关闭帧；同源 WASM 通过 Blob ESM 加载以兼容 Vite / 生产构建，GPU 不可用时自动回退 CPU。
+- 挥动方向按镜像坐标计算，捏合和握拳由 21 点相对位置识别，需连续多帧确认；每次动作后要求释放或回到中性姿态。设置、文字输入、洗牌和解读阶段不会触发业务动作。
+
 ### 字体
 
 - **Cinzel** —— Natanael Gama，SIL Open Font License 1.1（`@fontsource/cinzel`）
@@ -106,7 +118,7 @@ npm run prepare:decks  # 重新从 引用/ 素材生成牌图与元数据（需�
 
 ### 开源依赖
 
-React、React DOM、Vite、TypeScript、three.js、@react-three/fiber、@react-three/drei、@react-three/postprocessing、postprocessing、zustand、@fontsource/*、Vitest、@testing-library/*、jsdom、Biome、json5 等，均遵循各自 MIT / Apache-2.0 / Zlib / OFL 许可。
+React、React DOM、Vite、TypeScript、three.js、@react-three/fiber、@react-three/drei、@react-three/postprocessing、postprocessing、zustand、@mediapipe/tasks-vision、@fontsource/*、Vitest、@testing-library/*、jsdom、Biome、json5 等，均遵循各自 MIT / Apache-2.0 / Zlib / OFL 许可。
 
 ## 视觉与音频素材说明
 
@@ -115,4 +127,4 @@ React、React DOM、Vite、TypeScript、three.js、@react-three/fiber、@react-t
 
 ## 免责声明
 
-塔罗牌义与解读仅供自省与文化娱乐，不构成医疗、法律、财务或心理治疗建议。历史牌组画面属于公有领域；中文牌义文本版权归原整理者所有。
+塔罗牌义与解读仅供自省与文化娱乐，不构成医疗、法律、财务或心理治疗建议。历史牌组画面属于公有领域；中文解读为本项目在经典图像与牌义框架基础上重新编写。

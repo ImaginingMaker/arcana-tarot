@@ -90,7 +90,10 @@ describe('App', () => {
     fireEvent.click(trigger);
     expect(screen.getByRole('dialog', { name: '设置中心' })).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: /银河旋涡/ }));
-    expect(JSON.parse(localStorage.getItem('arcana.settings.v1') ?? '{}')).toEqual({ shuffleStyle: 'vortex' });
+    expect(JSON.parse(localStorage.getItem('arcana.settings.v1') ?? '{}')).toEqual({
+      shuffleStyle: 'vortex',
+      gestureEnabled: false,
+    });
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(trigger);

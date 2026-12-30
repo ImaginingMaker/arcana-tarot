@@ -268,9 +268,16 @@ button {
 }
 
 .btn__arrow {
-  font-family: var(--font-serif);
-  font-size: 16px;
-  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+
+.icon {
+  display: block;
+  flex: none;
 }
 
 .btn--gold {
@@ -412,21 +419,14 @@ button {
   vertical-align: middle;
 }
 
-/* Scrollbars */
-.reveal__scroll::-webkit-scrollbar,
-.question__panel::-webkit-scrollbar {
-  width: 5px;
+/* 保留滚动能力，但隐藏视觉滚动条。 */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
-.reveal__scroll::-webkit-scrollbar-track,
-.question__panel::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.reveal__scroll::-webkit-scrollbar-thumb,
-.question__panel::-webkit-scrollbar-thumb {
-  background: rgba(201, 163, 92, 0.32);
-  border-radius: 999px;
+*::-webkit-scrollbar {
+  display: none;
 }
 
 /* ------------------------------------------------------------------ */

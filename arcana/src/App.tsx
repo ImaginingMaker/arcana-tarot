@@ -6,18 +6,24 @@ import { DECKS, getDeck } from './data/decks';
 import { useDeckAssets } from './hooks/useDeckAssets';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { useStartupAssets } from './hooks/useStartupAssets';
+import { dispatchGesture } from './gestures/gestureActions';
+import type { GestureName } from './gestures/handGestures';
+import { useGestureController } from './hooks/useGestureController';
 import { useReadingStore } from './store/useReadingStore';
+import { useSettingsStore } from './store/useSettingsStore';
 
 const TarotCanvas = lazy(() => import('./three/TarotCanvas').then((module) => ({ default: module.TarotCanvas })));
 
 import { DeckSelectOverlay } from './components/ui/DeckSelectOverlay';
 import { DrawnCardCaption } from './components/ui/DrawnCardCaption';
 import { DrawOverlay } from './components/ui/DrawOverlay';
+import { GestureHUD } from './components/ui/GestureHUD';
 import { LoadingCurtain } from './components/ui/LoadingCurtain';
 import { BrandMark } from './components/ui/Ornaments';
 import { QuestionOverlay } from './components/ui/QuestionOverlay';
 import { RevealOverlay } from './components/ui/RevealOverlay';
-import { SettingsCenter, SettingsIcon } from './components/ui/SettingsCenter';
+import { SettingsCenter } from './components/ui/SettingsCenter';
+import { SettingsIcon } from './components/ui/icons';
 import { ShuffleOverlay } from './components/ui/ShuffleOverlay';
 import { TransitionVeil } from './components/ui/TransitionVeil';
 import { useDeckSwipe } from './hooks/useDeckSwipe';
@@ -80,6 +86,19 @@ export default function App() {
     );
     if (index < DECKS.length - 1) setActiveDeck(DECKS[index + 1].id);
   }, [activeDeckId, setActiveDeck]);
+  const startupReady = sceneReady && startupAssets.status === 'ready';
+  const gestureEnabled = useSettingsStore((state) => state.gestureEnabled);
+  const gesturePaused = settingsOpen || !startupReady || enteringDeck || phase === 'shuffle' || phase === 'reveal';
+  const handleGesture = useCallback(
+    (gesture: GestureName) => dispatchGesture(gesture, { previousDeck, nextDeck }) !== null,
+    [previousDeck, nextDeck],
+  );
+  const gestureController = useGestureController({
+    enabled: gestureEnabled,
+    paused: gesturePaused,
+    phase,
+    onGesture: handleGesture,
+  });
   useDeckSwipe(
     phase === 'deck-select' && !enteringDeck && sceneReady && startupAssets.status === 'ready',
     previousDeck,
@@ -127,8 +146,6 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [phase, activeDeckId, enteringDeck, setActiveDeck, requestEnterDeck, sceneReady, startupAssets.status]);
-
-  const startupReady = sceneReady && startupAssets.status === 'ready';
 
   return (
     <main className="app" data-phase={phase} aria-busy={!startupReady}>
@@ -182,7 +199,7 @@ export default function App() {
             aria-expanded={settingsOpen}
             onClick={openSettings}
           >
-            <SettingsIcon />
+            <SettingsIcon className="settings-icon" size={16} />
             <span className="topbar__settings-label">设置</span>
           </button>
         </div>
@@ -202,7 +219,8 @@ export default function App() {
 
       {deck && <DrawnCardCaption deck={deck} />}
       {deck && <LoadingCurtain deck={deck} assets={assets} onBack={backToDecks} />}
-      <SettingsCenter open={settingsOpen} onClose={closeSettings} />
+      {gestureEnabled ? <GestureHUD controller={gestureController} phase={phase} paused={gesturePaused} /> : null}
+      <SettingsCenter open={settingsOpen} onClose={closeSettings} gesture={gestureController} />
       <StartupGate
         assets={startupAssets}
         ready={startupAssets.status === 'ready' && sceneReady}

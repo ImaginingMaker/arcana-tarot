@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CARD_STACK_GAP } from '../config';
 import { SHUFFLE_STYLE_IDS } from '../data/shuffleStyles';
 import { SPREADS } from '../data/spreads';
 import type { StackAnchor } from './formations';
@@ -23,11 +24,11 @@ describe('stackTransform', () => {
   it('stacks cards along z evenly across the deck', () => {
     const first = stackTransform(0, 78, CENTER_ANCHOR);
     const last = stackTransform(77, 78, CENTER_ANCHOR);
-    expect(last.pos[2] - first.pos[2]).toBeCloseTo(77 * 0.0028, 5);
+    expect(last.pos[2] - first.pos[2]).toBeCloseTo(77 * CARD_STACK_GAP, 5);
     const middle = stackTransform(39, 78, CENTER_ANCHOR);
     expect(middle.pos[2]).toBeCloseTo(CENTER_ANCHOR.z, 5);
     const beforeMiddle = stackTransform(38, 78, CENTER_ANCHOR);
-    expect(beforeMiddle.pos[2]).toBeCloseTo(CENTER_ANCHOR.z - 0.0028, 5);
+    expect(beforeMiddle.pos[2]).toBeCloseTo(CENTER_ANCHOR.z - CARD_STACK_GAP, 5);
   });
 });
 

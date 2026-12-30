@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { DECKS } from '../../data/decks';
 import { useReadingStore } from '../../store/useReadingStore';
+import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon } from './icons';
 
 export function DeckSelectOverlay() {
   const activeDeckId = useReadingStore((state) => state.activeDeckId);
@@ -39,7 +40,7 @@ export function DeckSelectOverlay() {
         disabled={enteringDeck || !prev}
         aria-label="上一套牌组"
       >
-        ‹
+        <ChevronLeftIcon size={22} />
       </button>
       <button
         type="button"
@@ -48,7 +49,7 @@ export function DeckSelectOverlay() {
         disabled={enteringDeck || !next}
         aria-label="下一套牌组"
       >
-        ›
+        <ChevronRightIcon size={22} />
       </button>
 
       <div className="deck-select__bottom">
@@ -75,7 +76,7 @@ export function DeckSelectOverlay() {
               disabled={enteringDeck}
             >
               {enteringDeck ? '正在步入…' : '步入此牌组'}
-              <span className="btn__arrow">→</span>
+              <ArrowRightIcon size={16} className="btn__arrow" />
             </button>
           </div>
           <p className="deck-info__source">

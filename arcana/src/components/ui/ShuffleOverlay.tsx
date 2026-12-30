@@ -4,6 +4,7 @@ import { SPREADS } from '../../data/spreads';
 import { useReadingStore } from '../../store/useReadingStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import type { DeckDefinition } from '../../types/tarot';
+import { ChevronRightIcon } from './icons';
 
 export function ShuffleOverlay({ deck }: { deck: DeckDefinition }) {
   const spreadId = useReadingStore((state) => state.spreadId);
@@ -28,7 +29,8 @@ export function ShuffleOverlay({ deck }: { deck: DeckDefinition }) {
           <span style={{ animationDuration: `${SHUFFLE_DURATION}s` }} />
         </div>
         <button type="button" className="btn btn--text btn--sm" onClick={finishShuffle}>
-          跳过仪式 ›
+          跳过仪式
+          <ChevronRightIcon size={14} />
         </button>
       </div>
     </section>

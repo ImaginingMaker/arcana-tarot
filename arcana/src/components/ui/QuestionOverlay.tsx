@@ -1,6 +1,7 @@
 import { SPREAD_LIST } from '../../data/spreads';
 import { useReadingStore } from '../../store/useReadingStore';
 import type { DeckDefinition } from '../../types/tarot';
+import { SparkIcon } from './icons';
 import { CornerMarks } from './Ornaments';
 
 const SUGGESTIONS = ['我该如何面对当下的困境？', '这段关系正走向何方？', '此刻最值得我留意的是什么？'];
@@ -81,7 +82,7 @@ export function QuestionOverlay({ deck }: { deck: DeckDefinition }) {
           </button>
           <button type="button" className="btn btn--gold btn--lg" onClick={beginShuffle}>
             洗牌 · 开启牌阵
-            <span className="btn__arrow">✦</span>
+            <SparkIcon size={16} className="btn__arrow" />
           </button>
         </div>
       </div>
