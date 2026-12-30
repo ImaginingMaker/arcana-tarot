@@ -1,10 +1,10 @@
-import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { SPREADS } from '../data/spreads';
 import { useReadingStore } from '../store/useReadingStore';
 import { useRenderProfile } from './RenderProfileContext';
-import { computeSpreadFraming, revealInsets } from './spreadFraming';
+import { computeSpreadFraming, MOBILE_REVEAL_MARGIN, revealInsets, showsMobileCardNames } from './spreadFraming';
 
 interface CameraRigProps {
   mode: 'select' | 'reading';
@@ -27,18 +27,20 @@ export function CameraRig({ mode, kineticRef }: CameraRigProps) {
 
   const desired = useMemo(() => ({ x: 0, y: 0.4, z: 9.4, lookX: 0, lookY: 0.1 }), []);
 
-  // 放大牌阵时按当前视口与面板占位计算镜头适配，只在开关、阶段或尺寸变化时重建。
+  // 放大或显示牌名时，按视口和折叠面板的占位取景。
   const framing = useMemo(() => {
-    if (!spreadZoomed || phase !== 'reveal' || mode !== 'reading') return null;
+    if (phase !== 'reveal' || mode !== 'reading') return null;
     const viewport = { width: size.width, height: size.height };
+    if (!spreadZoomed && !showsMobileCardNames(viewport, spreadId)) return null;
     const persp = camera as THREE.PerspectiveCamera;
     return computeSpreadFraming({
       slots: spread.slots,
       viewport,
       insets: revealInsets(viewport),
       fovDeg: persp.fov || 40,
+      margin: spreadZoomed ? undefined : MOBILE_REVEAL_MARGIN,
     });
-  }, [spreadZoomed, phase, mode, spread, size.width, size.height, camera]);
+  }, [spreadZoomed, phase, mode, spread, spreadId, size.width, size.height, camera]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -49,11 +51,10 @@ export function CameraRig({ mode, kineticRef }: CameraRigProps) {
     const minDist = mode === 'select' ? 8.4 : 8.75;
     const dist = Math.max(minDist, minHalfWidth / Math.max(0.3, halfTan * aspect));
 
-    const zoomed = framing !== null;
-    const revealShift = !zoomed && mode === 'reading' && phase === 'reveal' && size.width >= 1100;
+    const revealShift = !framing && mode === 'reading' && phase === 'reveal' && size.width >= 1100;
     const shiftX = revealShift ? 1.42 : 0;
     const celticZoom =
-      !zoomed && mode === 'reading' && spreadId === 'celtic' && (phase === 'draw' || phase === 'reveal') ? 1.9 : 0;
+      !framing && mode === 'reading' && spreadId === 'celtic' && (phase === 'draw' || phase === 'reveal') ? 1.9 : 0;
     const extraDist = (revealShift ? 0.3 : 0) + celticZoom;
 
     // 选牌行进时，镜头先略后退、反向横移并轻轻侧倾，落定时压回原位。
@@ -65,8 +66,8 @@ export function CameraRig({ mode, kineticRef }: CameraRigProps) {
     const py = pointer.y;
     const parallax = mode === 'select' ? 0.36 : 0.2;
 
-    if (zoomed && framing) {
-      // 放大牌阵：正对牌阵中心，按可用视口居中，仅保留轻微视差与呼吸。
+    if (framing) {
+      // 正对牌阵中心，按可用视口居中，仅保留轻微视差与呼吸。
       desired.x = framing.lookX + px * 0.08;
       desired.y = framing.lookY + py * 0.05;
       desired.z = framing.cameraZ + Math.sin(t * 0.14 + 0.6) * 0.02 * profile.ambientMotion;
@@ -84,12 +85,12 @@ export function CameraRig({ mode, kineticRef }: CameraRigProps) {
       desired.lookY = (mode === 'select' ? 0.06 : 0.22) + py * 0.035;
     }
 
-    const lambda = (zoomed ? 3.2 : 2.4 + energy * 3.4) / profile.durationScale;
+    const lambda = (framing ? 3.2 : 2.4 + energy * 3.4) / profile.durationScale;
     camera.position.x = THREE.MathUtils.damp(camera.position.x, desired.x, lambda, dt);
     camera.position.y = THREE.MathUtils.damp(camera.position.y, desired.y, lambda, dt);
     camera.position.z = THREE.MathUtils.damp(camera.position.z, desired.z, lambda, dt);
 
-    const lookLambda = (zoomed ? 3.2 : 2.8) / profile.durationScale;
+    const lookLambda = (framing ? 3.2 : 2.8) / profile.durationScale;
     lookRef.current.x = THREE.MathUtils.damp(lookRef.current.x, desired.lookX, lookLambda, dt);
     lookRef.current.y = THREE.MathUtils.damp(lookRef.current.y, desired.lookY, lookLambda, dt);
     camera.lookAt(lookRef.current.x, lookRef.current.y, 0);

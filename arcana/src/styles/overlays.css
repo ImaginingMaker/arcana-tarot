@@ -632,6 +632,27 @@
 /* ================================================================== */
 /* Reveal stage                                                        */
 /* ================================================================== */
+.app[data-phase="reveal"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.reveal
+  :is(
+    .reveal__header > p,
+    .reveal__title,
+    .reveal__summary-head h2,
+    .reveal__summary-tags li,
+    .reveal__summary-text,
+    .reading-entry p,
+    .reading-entry__detail-block h4,
+    .card-focus__caption > *,
+    .card-face-image__error p
+  ) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 .reveal {
   display: flex;
   justify-content: flex-end;
@@ -1364,6 +1385,7 @@
 
 .card-face-image img {
   opacity: 0;
+  -webkit-touch-callout: none;
   transition: opacity 0.32s ease;
 }
 
@@ -1521,6 +1543,8 @@
 
   .reveal__footer .btn {
     min-height: 44px;
+    padding-inline: 6px;
+    white-space: nowrap;
   }
 
   .card-focus {
@@ -2503,6 +2527,16 @@
   backdrop-filter: blur(6px);
 }
 
+.spread-ordinal--name {
+  padding-inline: 5px;
+  color: var(--gold-200);
+  font-family: var(--font-serif);
+  font-size: 12px;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
+  transform: translateY(calc(50% + 3px));
+}
+
 .spread-ordinal.is-selected {
   border-color: var(--gold-200);
   background: rgba(201, 163, 92, 0.24);
@@ -2682,6 +2716,10 @@
   .app[data-phase="draw"] .drawn-caption {
     top: auto;
     bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+
+  .app[data-phase="reveal"] .drawn-caption {
+    bottom: auto;
   }
 
   .drawn-caption__identity strong {

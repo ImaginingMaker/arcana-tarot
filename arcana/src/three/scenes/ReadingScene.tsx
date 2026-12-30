@@ -18,7 +18,7 @@ import { SparkBursts } from '../environment/SparkBursts';
 import type { ReadingMotion } from '../ReadingMotionContext';
 import { ReadingMotionContext } from '../ReadingMotionContext';
 import { useRenderProfile } from '../RenderProfileContext';
-import { slotExtent } from '../spreadFraming';
+import { showsMobileCardNames, slotExtent } from '../spreadFraming';
 import type { DeckTextures } from '../textures';
 
 interface ReadingSceneProps {
@@ -131,6 +131,7 @@ export function ReadingScene({ deck, textures }: ReadingSceneProps) {
 
   const interactive = phase === 'draw' && drawn.length < spread.slots.length;
   const showCards = !isNarrow || phase !== 'question';
+  const showCardNames = !spreadZoomed && showsMobileCardNames(size, spreadId);
 
   return (
     <ReadingMotionContext.Provider value={motion}>
@@ -158,14 +159,16 @@ export function ReadingScene({ deck, textures }: ReadingSceneProps) {
             />
           );
         })}
-      {phase === 'reveal' && spreadZoomed
+      {phase === 'reveal' && (spreadZoomed || showCardNames)
         ? drawn.map((item, order) => {
             const slot = spread.slots[order];
             if (!slot) return null;
             const { halfHeight } = slotExtent(slot);
+            const name = showCardNames ? deck.cards.find((card) => card.id === item.cardId)?.name : undefined;
+            const selected = selectedDrawnCardId === item.cardId;
             return (
               <Html
-                key={`ordinal-${item.cardId}`}
+                key={item.cardId}
                 position={[slot.position[0], slot.position[1] - halfHeight - 0.06, slot.position[2] + 0.06]}
                 center
                 wrapperClass="spread-label"
@@ -173,8 +176,10 @@ export function ReadingScene({ deck, textures }: ReadingSceneProps) {
                 zIndexRange={[2, 0]}
                 style={{ pointerEvents: 'none' }}
               >
-                <span className={`spread-ordinal ${selectedDrawnCardId === item.cardId ? 'is-selected' : ''}`}>
-                  第 {order + 1} 张
+                <span
+                  className={`spread-ordinal ${name ? 'spread-ordinal--name' : ''} ${selected ? 'is-selected' : ''}`}
+                >
+                  {name ?? `第 ${order + 1} 张`}
                 </span>
               </Html>
             );

@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { SPREADS } from '../data/spreads';
 import type { SpreadFraming, SpreadViewport } from './spreadFraming';
-import { computeSpreadFraming, revealInsets, slotExtent, spreadBounds } from './spreadFraming';
+import {
+  computeSpreadFraming,
+  MOBILE_REVEAL_MARGIN,
+  revealInsets,
+  showsMobileCardNames,
+  slotExtent,
+  spreadBounds,
+} from './spreadFraming';
 
 const FOV_DEG = 40;
 
@@ -156,5 +163,37 @@ describe('spreadFraming', () => {
     expect(bounds.width * 1.22).toBeLessThanOrEqual(
       (visibleWidth * (viewport.width - insets.left - insets.right)) / viewport.width + 1e-6,
     );
+  });
+
+  it('320px 窄屏默认取景为三张牌各留出独立的牌名空间', () => {
+    const viewport = { width: 320, height: 568 };
+    expect(showsMobileCardNames(viewport, 'three')).toBe(true);
+    const slots = SPREADS.three.slots;
+    const insets = revealInsets(viewport);
+    const framing = computeSpreadFraming({
+      slots,
+      viewport,
+      insets,
+      fovDeg: FOV_DEG,
+      margin: MOBILE_REVEAL_MARGIN,
+    });
+    // 「大阿卡纳 00」等较长牌名约 78px 宽，标签连同下方位移约占 27px。
+    const labelWidth = 78;
+    const labelHeight = 27;
+    const anchors = slots.map((slot) =>
+      projectScreen(slot.position[0], slot.position[1] - slotExtent(slot).halfHeight, framing, viewport),
+    );
+    for (const [index, anchor] of anchors.entries()) {
+      expect(anchor.x - labelWidth / 2).toBeGreaterThan(0);
+      expect(anchor.x + labelWidth / 2).toBeLessThan(viewport.width);
+      expect(anchor.y + labelHeight).toBeLessThan(viewport.height - insets.bottom);
+      if (index > 0) expect(anchor.x - anchors[index - 1].x).toBeGreaterThan(labelWidth);
+    }
+  });
+
+  it('矮横屏没有足够空间时沿用普通解读取景', () => {
+    const viewport = { width: 640, height: 320 };
+    expect(showsMobileCardNames(viewport, 'single')).toBe(false);
+    expect(showsMobileCardNames(viewport, 'three')).toBe(false);
   });
 });

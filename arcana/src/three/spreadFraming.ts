@@ -1,5 +1,5 @@
 import { CARD_HEIGHT } from '../config';
-import type { SpreadSlot } from '../data/spreads';
+import type { SpreadId, SpreadSlot } from '../data/spreads';
 import { clamp } from '../lib/math';
 
 /** 牌面宽高比（1086×1862 原始扫描），与 CardMesh 读取的纹理比例基本一致。 */
@@ -17,6 +17,15 @@ const REVEAL_PANEL_GAP = 16;
  * 加上 `.reveal` 底部内边距 12px 与牌位标签下方预留 24px。
  */
 const MOBILE_SHEET_BOTTOM_INSET = 230;
+const MOBILE_CARD_NAMES_MIN_HEIGHT = 100;
+
+export const MOBILE_REVEAL_MARGIN = 1.38;
+
+export function showsMobileCardNames(viewport: SpreadViewport, spreadId: SpreadId): boolean {
+  if (viewport.width > 720 || spreadId === 'celtic') return false;
+  const { top, bottom } = revealInsets(viewport);
+  return viewport.height - top - bottom >= MOBILE_CARD_NAMES_MIN_HEIGHT;
+}
 
 export interface SpreadViewport {
   width: number;
