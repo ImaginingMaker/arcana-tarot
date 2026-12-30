@@ -4,7 +4,13 @@ import * as THREE from 'three';
 import { SPREADS } from '../data/spreads';
 import { useReadingStore } from '../store/useReadingStore';
 import { useRenderProfile } from './RenderProfileContext';
-import { computeSpreadFraming, MOBILE_REVEAL_MARGIN, revealInsets, showsMobileCardNames } from './spreadFraming';
+import {
+  computeSpreadFraming,
+  DESKTOP_REVEAL_MIN_DISTANCE,
+  REVEAL_CARD_NAME_MARGIN,
+  revealInsets,
+  showsRevealCardNames,
+} from './spreadFraming';
 
 interface CameraRigProps {
   mode: 'select' | 'reading';
@@ -31,14 +37,17 @@ export function CameraRig({ mode, kineticRef }: CameraRigProps) {
   const framing = useMemo(() => {
     if (phase !== 'reveal' || mode !== 'reading') return null;
     const viewport = { width: size.width, height: size.height };
-    if (!spreadZoomed && !showsMobileCardNames(viewport, spreadId)) return null;
+    const showCardNames = !spreadZoomed && showsRevealCardNames(viewport, spreadId);
+    if (!spreadZoomed && !showCardNames) return null;
     const persp = camera as THREE.PerspectiveCamera;
     return computeSpreadFraming({
       slots: spread.slots,
       viewport,
-      insets: revealInsets(viewport),
+      insets: revealInsets(viewport, showCardNames),
       fovDeg: persp.fov || 40,
-      margin: spreadZoomed ? undefined : MOBILE_REVEAL_MARGIN,
+      margin: showCardNames ? REVEAL_CARD_NAME_MARGIN : undefined,
+      // 宽屏普通解读保留观看距离，点击放大后才能进一步推近镜头。
+      minDistance: showCardNames && viewport.width > 1024 ? DESKTOP_REVEAL_MIN_DISTANCE : undefined,
     });
   }, [spreadZoomed, phase, mode, spread, spreadId, size.width, size.height, camera]);
 

@@ -3,9 +3,9 @@ import { SPREADS } from '../data/spreads';
 import type { SpreadFraming, SpreadViewport } from './spreadFraming';
 import {
   computeSpreadFraming,
-  MOBILE_REVEAL_MARGIN,
+  REVEAL_CARD_NAME_MARGIN,
   revealInsets,
-  showsMobileCardNames,
+  showsRevealCardNames,
   slotExtent,
   spreadBounds,
 } from './spreadFraming';
@@ -167,7 +167,7 @@ describe('spreadFraming', () => {
 
   it('320px 窄屏默认取景为三张牌各留出独立的牌名空间', () => {
     const viewport = { width: 320, height: 568 };
-    expect(showsMobileCardNames(viewport, 'three')).toBe(true);
+    expect(showsRevealCardNames(viewport, 'three')).toBe(true);
     const slots = SPREADS.three.slots;
     const insets = revealInsets(viewport);
     const framing = computeSpreadFraming({
@@ -175,7 +175,7 @@ describe('spreadFraming', () => {
       viewport,
       insets,
       fovDeg: FOV_DEG,
-      margin: MOBILE_REVEAL_MARGIN,
+      margin: REVEAL_CARD_NAME_MARGIN,
     });
     // 「大阿卡纳 00」等较长牌名约 78px 宽，标签连同下方位移约占 27px。
     const labelWidth = 78;
@@ -193,7 +193,25 @@ describe('spreadFraming', () => {
 
   it('矮横屏没有足够空间时沿用普通解读取景', () => {
     const viewport = { width: 640, height: 320 };
-    expect(showsMobileCardNames(viewport, 'single')).toBe(false);
-    expect(showsMobileCardNames(viewport, 'three')).toBe(false);
+    expect(showsRevealCardNames(viewport, 'single')).toBe(false);
+    expect(showsRevealCardNames(viewport, 'three')).toBe(false);
+  });
+
+  it('平板普通解读为牌名留出底部空间', () => {
+    const viewport = { width: 1024, height: 768 };
+    const slots = SPREADS.three.slots;
+    const panelTop = viewport.height - revealInsets(viewport).bottom;
+    expect(showsRevealCardNames(viewport, 'three')).toBe(true);
+    const framing = computeSpreadFraming({
+      slots,
+      viewport,
+      insets: revealInsets(viewport, true),
+      fovDeg: FOV_DEG,
+      margin: REVEAL_CARD_NAME_MARGIN,
+    });
+    for (const slot of slots) {
+      const anchor = projectScreen(slot.position[0], slot.position[1] - slotExtent(slot).halfHeight, framing, viewport);
+      expect(anchor.y + 40).toBeLessThan(panelTop);
+    }
   });
 });

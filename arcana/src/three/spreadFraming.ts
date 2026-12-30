@@ -17,14 +17,15 @@ const REVEAL_PANEL_GAP = 16;
  * 加上 `.reveal` 底部内边距 12px 与牌位标签下方预留 24px。
  */
 const MOBILE_SHEET_BOTTOM_INSET = 230;
-const MOBILE_CARD_NAMES_MIN_HEIGHT = 100;
+const CARD_NAMES_MIN_AVAILABLE_HEIGHT = 100;
 
-export const MOBILE_REVEAL_MARGIN = 1.38;
+export const REVEAL_CARD_NAME_MARGIN = 1.38;
+export const DESKTOP_REVEAL_MIN_DISTANCE = 7.8;
 
-export function showsMobileCardNames(viewport: SpreadViewport, spreadId: SpreadId): boolean {
-  if (viewport.width > 720 || spreadId === 'celtic') return false;
-  const { top, bottom } = revealInsets(viewport);
-  return viewport.height - top - bottom >= MOBILE_CARD_NAMES_MIN_HEIGHT;
+export function showsRevealCardNames(viewport: SpreadViewport, spreadId: SpreadId): boolean {
+  if (spreadId === 'celtic') return false;
+  const { top, bottom } = revealInsets(viewport, true);
+  return viewport.height - top - bottom >= CARD_NAMES_MIN_AVAILABLE_HEIGHT;
 }
 
 export interface SpreadViewport {
@@ -97,7 +98,7 @@ export function spreadBounds(slots: SpreadSlot[]) {
  * - 移动端（≤720px）：底部折叠抽屉（内容高度固定，另留牌位标签空间）；
  * - 平板（721–1024px）：底部解读面板（max-height: 58vh）。
  */
-export function revealInsets(viewport: SpreadViewport): ViewportInsets {
+export function revealInsets(viewport: SpreadViewport, showCardNames = false): ViewportInsets {
   const { width, height } = viewport;
   if (width > REVEAL_DESKTOP_BREAKPOINT) {
     const sidePadding = clamp(width * 0.03, REVEAL_SIDE_PADDING_MIN, REVEAL_SIDE_PADDING_MAX);
@@ -117,7 +118,8 @@ export function revealInsets(viewport: SpreadViewport): ViewportInsets {
       left: 12,
     };
   }
-  return { top: 84, right: 24, bottom: Math.min(height * 0.58 + 12, height * 0.7), left: 24 };
+  const labelSpace = showCardNames ? 32 : 0;
+  return { top: 84, right: 24, bottom: Math.min(height * 0.58 + 12, height * 0.7) + labelSpace, left: 24 };
 }
 
 export interface SpreadFramingOptions {

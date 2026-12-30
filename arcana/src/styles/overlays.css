@@ -2564,6 +2564,13 @@
   transform: translateY(calc(50% + 3px));
 }
 
+@media (min-width: 721px) {
+  .spread-ordinal--name {
+    padding: 4px 10px;
+    font-size: 16px;
+  }
+}
+
 .spread-ordinal.is-selected {
   border-color: var(--gold-200);
   background: rgba(201, 163, 92, 0.24);

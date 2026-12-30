@@ -18,7 +18,7 @@ import { SparkBursts } from '../environment/SparkBursts';
 import type { ReadingMotion } from '../ReadingMotionContext';
 import { ReadingMotionContext } from '../ReadingMotionContext';
 import { useRenderProfile } from '../RenderProfileContext';
-import { showsMobileCardNames, slotExtent } from '../spreadFraming';
+import { showsRevealCardNames, slotExtent } from '../spreadFraming';
 import type { DeckTextures } from '../textures';
 
 interface ReadingSceneProps {
@@ -131,7 +131,7 @@ export function ReadingScene({ deck, textures }: ReadingSceneProps) {
 
   const interactive = phase === 'draw' && drawn.length < spread.slots.length;
   const showCards = !isNarrow || phase !== 'question';
-  const showCardNames = !spreadZoomed && showsMobileCardNames(size, spreadId);
+  const showCardNames = !spreadZoomed && showsRevealCardNames(size, spreadId);
 
   return (
     <ReadingMotionContext.Provider value={motion}>
