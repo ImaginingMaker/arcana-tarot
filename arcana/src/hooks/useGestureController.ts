@@ -34,8 +34,11 @@ const MODEL_URL = `${import.meta.env.BASE_URL}models/hand_landmarker.task`;
 
 function errorMessage(error: unknown): { status: GestureStatus; detail: string } {
   if (error instanceof DOMException) {
+    if (error.name === 'InsecureContextError') {
+      return { status: 'unsupported', detail: '当前页面不是安全连接，请通过 HTTPS 访问后再使用摄像头手势。' };
+    }
     if (error.name === 'NotAllowedError' || error.name === 'SecurityError') {
-      return { status: 'denied', detail: '摄像头权限未开启。可在浏览器地址栏中允许后重试。' };
+      return { status: 'denied', detail: '摄像头权限未开启，请在浏览器或系统设置中允许后重试。' };
     }
     if (error.name === 'NotFoundError' || error.name === 'OverconstrainedError') {
       return { status: 'unsupported', detail: '没有找到可用的摄像头，仍可继续使用鼠标或触摸。' };
@@ -123,7 +126,10 @@ export function useGestureController({
     setPose('none');
 
     const start = async () => {
-      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      if (!window.isSecureContext) {
+        throw new DOMException('Insecure context', 'InsecureContextError');
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
         throw new DOMException('Camera unavailable', 'NotFoundError');
       }
       if (typeof Worker === 'undefined' || typeof VideoFrame === 'undefined') {

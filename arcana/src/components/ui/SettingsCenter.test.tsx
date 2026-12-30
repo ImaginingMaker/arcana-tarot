@@ -34,7 +34,6 @@ describe('SettingsCenter', () => {
     expect(useSettingsStore.getState().shuffleStyle).toBe('cascade');
     expect(JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) ?? '{}')).toEqual({
       shuffleStyle: 'cascade',
-      gestureEnabled: false,
     });
 
     const reset = screen.getByRole('button', { name: '恢复默认' }) as HTMLButtonElement;
@@ -67,10 +66,8 @@ describe('SettingsCenter', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     expect(useSettingsStore.getState().gestureEnabled).toBe(true);
     expect(screen.getByText(/将手掌放在画面中央/)).toBeTruthy();
-    expect(JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) ?? '{}')).toEqual({
-      shuffleStyle: DEFAULT_SHUFFLE_STYLE,
-      gestureEnabled: true,
-    });
+    // 摄像头授权只在当前会话生效，不能写入持久化偏好自动恢复。
+    expect(localStorage.getItem(SETTINGS_STORAGE_KEY)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: '恢复默认' }));
     expect(useSettingsStore.getState().gestureEnabled).toBe(false);

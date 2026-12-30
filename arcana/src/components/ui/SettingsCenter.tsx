@@ -152,7 +152,7 @@ export function SettingsCenter({ open, onClose, gesture }: SettingsCenterProps) 
           <div className="gesture-settings__toggle-row">
             <div>
               <strong>用手势代替部分点击</strong>
-              <p>开启时浏览器会请求摄像头权限。</p>
+              <p>开启时浏览器会请求摄像头权限，重新打开页面后需再次手动开启。</p>
             </div>
             <button
               type="button"

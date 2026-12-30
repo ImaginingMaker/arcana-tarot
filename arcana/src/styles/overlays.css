@@ -1699,6 +1699,7 @@
   overflow: hidden;
   border: 0;
   border-radius: 99px;
+  -webkit-appearance: none;
   appearance: none;
   background: rgba(201, 163, 92, 0.14);
   color: var(--gold-300);
