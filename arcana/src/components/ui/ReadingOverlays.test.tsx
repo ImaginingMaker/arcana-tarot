@@ -111,8 +111,12 @@ describe('DrawOverlay', () => {
     expect(pick).not.toBe(other);
     expect(pick.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(pick.querySelector('img')?.getAttribute('src')).toBe(deck.back);
+    expect(pick.querySelector('.draw-card-number')?.textContent).toBe('01');
+    expect(other.querySelector('.draw-card-number')?.textContent).toBe('02');
     fireEvent.click(pick);
     expect(useReadingStore.getState().drawn.map((item) => item.cardId)).toEqual([deck.cards[3].id, second.id]);
+    expect(screen.getByRole('button', { name: '选择第 1 张牌背' })).toBe(other);
+    expect(other.querySelector('.draw-card-number')?.textContent).toBe('01');
   });
 
   it('supports the single-card spread', () => {

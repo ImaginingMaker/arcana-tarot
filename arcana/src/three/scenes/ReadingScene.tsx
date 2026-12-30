@@ -150,6 +150,7 @@ export function ReadingScene({ deck, textures }: ReadingSceneProps) {
               backTexture={textures.back}
               index={index}
               total={deck.cards.length}
+              fanIndex={fanOrder.get(card.id)}
               interactive={interactive}
               inspectable={drawnMap.has(card.id) && (phase === 'draw' || phase === 'reveal')}
               onPick={drawCard}

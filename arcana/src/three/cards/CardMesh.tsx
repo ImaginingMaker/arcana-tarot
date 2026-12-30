@@ -1,6 +1,7 @@
+import { Html } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { CARD_HEIGHT, CARD_THICKNESS } from '../../config';
 import { clamp, easeInOutCubic, lerp, shortestAngleDelta } from '../../lib/math';
@@ -16,6 +17,7 @@ interface CardMeshProps {
   backTexture: THREE.Texture;
   index: number;
   total: number;
+  fanIndex: number | undefined;
   interactive: boolean;
   /** 抽牌后允许鼠标悬停查看牌名与放大。 */
   inspectable: boolean;
@@ -52,6 +54,7 @@ export function CardMesh({
   backTexture,
   index,
   total,
+  fanIndex,
   interactive,
   inspectable,
   onPick,
@@ -63,7 +66,7 @@ export function CardMesh({
   const profile = useRenderProfile();
   const outerRef = useRef<THREE.Group>(null);
   const innerRef = useRef<THREE.Group>(null);
-  const hoveredRef = useRef(false);
+  const [hovered, setHovered] = useState(false);
   const inspectHoveredRef = useRef(false);
   const wasDrawnRef = useRef(false);
   const flightRef = useRef<FlightState | null>(null);
@@ -122,7 +125,7 @@ export function CardMesh({
 
   useEffect(() => {
     if (!interactive) {
-      hoveredRef.current = false;
+      setHovered(false);
       document.body.style.cursor = '';
     }
   }, [interactive]);
@@ -148,7 +151,7 @@ export function CardMesh({
   const handleOver = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
     if (canPick()) {
-      hoveredRef.current = true;
+      setHovered(true);
       document.body.style.cursor = 'pointer';
       return;
     }
@@ -160,7 +163,7 @@ export function CardMesh({
 
   const handleOut = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
-    hoveredRef.current = false;
+    setHovered(false);
     if (inspectHoveredRef.current) {
       inspectHoveredRef.current = false;
       onInspectEnd(card.id);
@@ -171,7 +174,7 @@ export function CardMesh({
   const handleClick = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
     if (canPick()) {
-      hoveredRef.current = false;
+      setHovered(false);
       inspectHoveredRef.current = false;
       document.body.style.cursor = '';
       onPick(card.id);
@@ -310,7 +313,7 @@ export function CardMesh({
             positionScratch.y -= 4.4;
             positionScratch.z -= 2.4;
             lambda = 4.4;
-          } else if (hoveredRef.current) {
+          } else if (hovered) {
             positionScratch.y += 0.36;
             positionScratch.z += 0.52;
             rotationScratch.z -= 0.025;
@@ -359,6 +362,17 @@ export function CardMesh({
         <mesh geometry={coreGeo} material={CARD_EDGE_MATERIAL} />
         <mesh geometry={faceGeo} material={frontMat} position-z={CARD_THICKNESS / 2 + 0.001} />
         <mesh geometry={faceGeo} material={backMat} position-z={-(CARD_THICKNESS / 2 + 0.001)} rotation-y={Math.PI} />
+        {interactive && hovered && fanIndex !== undefined && (
+          <Html
+            center
+            position-z={-(CARD_THICKNESS / 2 + 0.002)}
+            wrapperClass="draw-card-number-anchor"
+            zIndexRange={[2, 0]}
+            style={{ pointerEvents: 'none' }}
+          >
+            <span className="draw-card-number">{String(fanIndex + 1).padStart(2, '0')}</span>
+          </Html>
+        )}
         {(interactive || inspectable) && (
           // biome-ignore lint/a11y/noStaticElementInteractions: Three.js 网格通过画布射线拾取，外层提供键盘代抽与解读入口。
           <mesh

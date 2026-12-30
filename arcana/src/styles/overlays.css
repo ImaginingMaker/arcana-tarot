@@ -1631,7 +1631,27 @@
   margin-top: 10px;
 }
 
+.draw-card-number-anchor {
+  pointer-events: none;
+}
+
+.draw-card-number {
+  display: grid;
+  place-items: center;
+  min-width: 2em;
+  padding: 0.12em 0.3em;
+  border: 1px solid var(--gold-300);
+  border-radius: 3px;
+  background: #1b140e;
+  color: var(--gold-200);
+  font-family: var(--font-display);
+  font-size: clamp(18px, 2.4vw, 32px);
+  line-height: 1.2;
+  pointer-events: none;
+}
+
 .static-deck__card {
+  position: relative;
   aspect-ratio: calc(1086 / 1862);
   display: block;
   padding: 0;
@@ -1643,6 +1663,13 @@
   transition:
     transform 0.16s ease,
     border-color 0.16s ease;
+}
+
+.static-deck__card .draw-card-number {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  font-size: 14px;
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: 独立静态网格图片不受卡片大图加载状态定位影响。 */

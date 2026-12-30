@@ -65,6 +65,9 @@ export function DrawOverlay({ deck, staticDeck = false }: { deck: DeckDefinition
                   onClick={() => drawCard(card.id)}
                 >
                   <img src={deck.back ?? deck.cover} alt="牌背" loading="lazy" decoding="async" />
+                  <span className="draw-card-number" aria-hidden="true">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
                 </button>
               );
             })}
