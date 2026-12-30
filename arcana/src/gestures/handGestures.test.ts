@@ -20,8 +20,8 @@ function makeHand(pose: 'open' | 'pinch' | 'fist' | 'thumb-up' = 'open'): HandPo
   return points;
 }
 
-function shift(points: HandPoint[], dx: number): HandPoint[] {
-  return points.map((point) => ({ ...point, x: point.x + dx }));
+function shift(points: HandPoint[], dx: number, dy = 0): HandPoint[] {
+  return points.map((point) => ({ ...point, x: point.x + dx, y: point.y + dy }));
 }
 
 function arm(interpreter: GestureInterpreter, time = 0): void {
@@ -77,8 +77,10 @@ describe('GestureInterpreter', () => {
     interpreter.process(makeHand(), 120);
     interpreter.process(shift(makeHand(), -0.08), 160);
     interpreter.process(shift(makeHand(), -0.16), 200);
-    expect(interpreter.process(shift(makeHand(), -0.24), 240).event).toBe('swipe-right');
+    expect(interpreter.process(shift(makeHand(), -0.24), 240).event).toBeNull();
     expect(interpreter.process(shift(makeHand(), -0.4), 300).event).toBeNull();
+    expect(interpreter.process(shift(makeHand(), -0.4), 320).event).toBe('swipe-right');
+    expect(interpreter.process(shift(makeHand(), -0.45), 400).event).toBeNull();
 
     const slow = new GestureInterpreter();
     arm(slow);
@@ -93,13 +95,96 @@ describe('GestureInterpreter', () => {
     interpreter.process(makeHand(), 120);
     interpreter.process(shift(makeHand(), 0.08), 160);
     interpreter.process(shift(makeHand(), 0.16), 200);
-    expect(interpreter.process(shift(makeHand(), 0.24), 240).event).toBe('swipe-left');
+    expect(interpreter.process(shift(makeHand(), 0.24), 240).event).toBeNull();
     expect(interpreter.process(shift(makeHand(), 0.4), 300).event).toBeNull();
-    expect(interpreter.process(null, 360).pose).toBe('none');
-    interpreter.process(null, 420);
+    expect(interpreter.process(shift(makeHand(), 0.4), 320).event).toBe('swipe-left');
+    expect(interpreter.process(null, 400).pose).toBe('none');
     interpreter.process(null, 480);
-    expect(interpreter.process(makeHand('pinch'), 900).event).toBeNull();
-    expect(interpreter.process(makeHand('pinch'), 960).event).toBe('pinch');
+    interpreter.process(null, 560);
+    expect(interpreter.process(makeHand('pinch'), 960).event).toBeNull();
+    expect(interpreter.process(makeHand('pinch'), 1020).event).toBe('pinch');
+  });
+
+  it('从最近的横移起点测速，停顿后快速挥动仍可确认', () => {
+    const interpreter = new GestureInterpreter();
+    arm(interpreter);
+    for (let time = 100; time <= 700; time += 100) {
+      expect(interpreter.process(makeHand(), time).event).toBeNull();
+    }
+    expect(interpreter.process(shift(makeHand(), 0.1), 800).event).toBeNull();
+    expect(interpreter.process(shift(makeHand(), 0.2), 900).event).toBeNull();
+    expect(interpreter.process(shift(makeHand(), 0.2), 1000).event).toBe('swipe-left');
+  });
+
+  it('确认前立即回摆会取消候选挥动', () => {
+    const interpreter = new GestureInterpreter();
+    arm(interpreter);
+    interpreter.process(makeHand(), 120);
+    interpreter.process(shift(makeHand(), 0.1), 220);
+    expect(interpreter.process(shift(makeHand(), 0.2), 320).event).toBeNull();
+    expect(interpreter.process(shift(makeHand(), 0.1), 420).event).toBeNull();
+    expect(interpreter.process(shift(makeHand(), 0.1), 520).event).toBeNull();
+  });
+
+  it('待确认的挥动可以跨过一帧丢帧，两帧丢失时取消', () => {
+    function prepareSwipe() {
+      const interpreter = new GestureInterpreter();
+      arm(interpreter);
+      interpreter.process(makeHand(), 120);
+      interpreter.process(shift(makeHand(), 0.1), 220);
+      expect(interpreter.process(shift(makeHand(), 0.2), 320).event).toBeNull();
+      expect(interpreter.process(null, 420).event).toBeNull();
+      return interpreter;
+    }
+
+    const recovered = prepareSwipe();
+    expect(recovered.process(shift(makeHand(), 0.2), 520).event).toBe('swipe-left');
+
+    const lost = prepareSwipe();
+    expect(lost.process(null, 520).event).toBeNull();
+    expect(lost.process(shift(makeHand(), 0.2), 620).event).toBeNull();
+  });
+
+  it.each([
+    { label: '丢失关键点', frame: null, pose: 'none' },
+    { label: '普通跟踪姿态', frame: makeHand('thumb-up'), pose: 'tracking' },
+  ])('跨过一帧$label，重新张掌时触发', ({ frame, pose }) => {
+    const interpreter = new GestureInterpreter();
+    arm(interpreter);
+    interpreter.process(makeHand(), 120);
+    interpreter.process(shift(makeHand(), -0.08), 220);
+    expect(interpreter.process(frame, 320)).toEqual({ event: null, pose });
+    expect(interpreter.process(shift(makeHand(), -0.24), 420).event).toBeNull();
+    expect(interpreter.process(shift(makeHand(), -0.24), 520).event).toBe('swipe-right');
+  });
+
+  it.each([
+    { label: '连续两帧跟踪中断', gaps: [null, makeHand('thumb-up')], resumeAt: 460 },
+    { label: '跟踪间隔过长', gaps: [null], resumeAt: 540 },
+    { label: '捏合', gaps: [makeHand('pinch')], resumeAt: 420 },
+    { label: '握拳', gaps: [makeHand('fist')], resumeAt: 420 },
+  ])('$label：切断挥动轨迹', ({ gaps, resumeAt }) => {
+    const interpreter = new GestureInterpreter();
+    arm(interpreter);
+    interpreter.process(makeHand(), 120);
+    interpreter.process(shift(makeHand(), 0.08), 220);
+    gaps.forEach((frame, index) => {
+      expect(interpreter.process(frame, 300 + 80 * index).event).toBeNull();
+    });
+    expect(interpreter.process(shift(makeHand(), 0.24), resumeAt).event).toBeNull();
+    expect(interpreter.process(shift(makeHand(), 0.24), resumeAt + 100).event).toBeNull();
+  });
+
+  it.each([
+    { label: '持续慢移', offsets: [0, 0.035, 0.07, 0.105, 0.14, 0.175, 0.21], slope: 0 },
+    { label: '大角度斜移', offsets: [0, 0.1, 0.2, 0.3], slope: 1 },
+    { label: '静止抖动和一次坐标跳变', offsets: [0, 0.008, -0.006, 0.24, 0.002], slope: 0 },
+  ])('$label：不会触发挥动', ({ offsets, slope }) => {
+    const interpreter = new GestureInterpreter();
+    arm(interpreter);
+    offsets.forEach((offset, index) => {
+      expect(interpreter.process(shift(makeHand(), offset, offset * slope), 120 + 100 * index).event).toBeNull();
+    });
   });
 
   it('reset 会跨场景锁住动作，要求重新释放', () => {

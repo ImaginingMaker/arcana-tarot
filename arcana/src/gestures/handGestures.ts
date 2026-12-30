@@ -4,7 +4,8 @@ export interface HandPoint {
   z?: number;
 }
 
-export type GestureName = 'swipe-left' | 'swipe-right' | 'pinch' | 'grip';
+type SwipeGesture = 'swipe-left' | 'swipe-right';
+export type GestureName = SwipeGesture | 'pinch' | 'grip';
 export type GesturePose = 'none' | 'open' | 'pinch' | 'fist' | 'tracking';
 
 export interface GestureUpdate {
@@ -37,7 +38,11 @@ const FINGERS = [
 ] as const;
 const PALM_POINTS = [0, 5, 9, 13, 17] as const;
 const SWIPE_WINDOW_MS = 620;
+const SWIPE_MAX_SAMPLE_GAP_MS = 300;
+const SWIPE_CONFIRMATION_MS = 80;
 const SWIPE_DISTANCE = 0.18;
+const SWIPE_MIN_SEGMENT_DISTANCE = 0.025;
+const SWIPE_MIN_SPEED = 0.4;
 const ACTION_COOLDOWN_MS = 600;
 
 function distance(a: HandPoint, b: HandPoint): number {
@@ -86,6 +91,8 @@ export class GestureInterpreter {
   private pinchFrames = 0;
   private gripFrames = 0;
   private centers: CenterSample[] = [];
+  private swipeFrameMissed = false;
+  private pendingSwipe: { event: SwipeGesture; endpoint: CenterSample } | null = null;
   private lastEventAt = Number.NEGATIVE_INFINITY;
 
   reset(): void {
@@ -93,7 +100,7 @@ export class GestureInterpreter {
     this.neutralFrames = 0;
     this.pinchFrames = 0;
     this.gripFrames = 0;
-    this.centers = [];
+    this.clearSwipe();
   }
 
   process(points: HandPoint[] | null, time: number): GestureUpdate {
@@ -101,7 +108,7 @@ export class GestureInterpreter {
     if (!metrics) {
       this.pinchFrames = 0;
       this.gripFrames = 0;
-      this.centers = [];
+      this.missSwipeFrame();
       this.neutralFrames += 1;
       // 连续空手后才重武装，避免手指短暂被遮挡时重复触发。
       if (this.neutralFrames >= 3) this.latched = false;
@@ -114,7 +121,6 @@ export class GestureInterpreter {
       const neutral = metrics.open || (!metrics.pinch && !metrics.fist);
       this.neutralFrames = neutral ? this.neutralFrames + 1 : 0;
       if (this.neutralFrames >= (metrics.open ? 2 : 5)) this.latched = false;
-      this.centers = [];
       return { event: null, pose };
     }
 
@@ -122,7 +128,6 @@ export class GestureInterpreter {
     if (time - this.lastEventAt < ACTION_COOLDOWN_MS) {
       this.pinchFrames = 0;
       this.gripFrames = 0;
-      this.centers = [];
       return { event: null, pose };
     }
 
@@ -131,24 +136,73 @@ export class GestureInterpreter {
     if (this.pinchFrames >= 2) return this.emit('pinch', pose, time);
     if (this.gripFrames >= 3) return this.emit('grip', pose, time);
 
-    if (metrics.open) {
-      this.centers.push({ x: metrics.centerX, y: metrics.centerY, time });
-      this.centers = this.centers.filter((sample) => time - sample.time <= SWIPE_WINDOW_MS);
-      const first = this.centers[0];
-      if (first && this.centers.length >= 4) {
-        const dx = metrics.centerX - first.x;
-        const dy = metrics.centerY - first.y;
-        const elapsed = Math.max(time - first.time, 1);
-        const speed = Math.abs(dx) / (elapsed / 1000);
-        if (Math.abs(dx) >= SWIPE_DISTANCE && Math.abs(dx) > Math.abs(dy) * 1.6 && speed >= 0.4) {
-          return this.emit(dx < 0 ? 'swipe-left' : 'swipe-right', pose, time);
-        }
-      }
+    if (pose === 'open') {
+      const swipe = this.detectSwipe({ x: metrics.centerX, y: metrics.centerY, time });
+      if (swipe) return this.emit(swipe, pose, time);
+    } else if (pose === 'tracking') {
+      this.missSwipeFrame();
     } else {
-      this.centers = [];
+      this.clearSwipe();
     }
 
     return { event: null, pose };
+  }
+
+  private detectSwipe(current: CenterSample): SwipeGesture | null {
+    const previous = this.centers.at(-1);
+    if (previous && current.time - previous.time > SWIPE_MAX_SAMPLE_GAP_MS) this.clearSwipe();
+    this.swipeFrameMissed = false;
+
+    if (this.pendingSwipe) {
+      const { event, endpoint } = this.pendingSwipe;
+      const direction = event === 'swipe-left' ? -1 : 1;
+      const retreat = (endpoint.x - current.x) * direction;
+      // 达标后等待下一次有效采样确认；立即回摆时从当前位置重新跟踪。
+      if (retreat <= SWIPE_MIN_SEGMENT_DISTANCE) {
+        return current.time - endpoint.time >= SWIPE_CONFIRMATION_MS ? event : null;
+      }
+      this.clearSwipe();
+    }
+
+    this.centers = this.centers.filter((sample) => current.time - sample.time <= SWIPE_WINDOW_MS);
+    this.centers.push(current);
+
+    // 从最近的候选起点向前查找，避免把挥动前的停顿计入速度。
+    for (let index = this.centers.length - 3; index >= 0; index -= 1) {
+      const start = this.centers[index];
+      const dx = current.x - start.x;
+      const horizontal = Math.abs(dx);
+      const elapsedSeconds = (current.time - start.time) / 1000;
+      if (horizontal < SWIPE_DISTANCE || horizontal <= Math.abs(current.y - start.y) * 1.6) continue;
+      if (elapsedSeconds <= 0 || horizontal / elapsedSeconds < SWIPE_MIN_SPEED) continue;
+
+      // 至少有一个中间采样点印证同方向移动，避免把单次坐标跳变当成挥动。
+      const direction = Math.sign(dx);
+      const hasIntermediate = this.centers.some((sample, sampleIndex) => {
+        if (sampleIndex <= index) return false;
+        const progress = (sample.x - start.x) * direction;
+        return progress >= SWIPE_MIN_SEGMENT_DISTANCE && progress <= horizontal - SWIPE_MIN_SEGMENT_DISTANCE;
+      });
+      if (hasIntermediate) {
+        this.pendingSwipe = { event: direction < 0 ? 'swipe-left' : 'swipe-right', endpoint: current };
+        break;
+      }
+    }
+    return null;
+  }
+
+  private missSwipeFrame(): void {
+    if (this.swipeFrameMissed) {
+      this.clearSwipe();
+    } else if (this.centers.length > 0) {
+      this.swipeFrameMissed = true;
+    }
+  }
+
+  private clearSwipe(): void {
+    this.centers = [];
+    this.swipeFrameMissed = false;
+    this.pendingSwipe = null;
   }
 
   private emit(event: GestureName, pose: GesturePose, time: number): GestureUpdate {
@@ -156,7 +210,7 @@ export class GestureInterpreter {
     this.neutralFrames = 0;
     this.pinchFrames = 0;
     this.gripFrames = 0;
-    this.centers = [];
+    this.clearSwipe();
     this.lastEventAt = time;
     return { event, pose };
   }
