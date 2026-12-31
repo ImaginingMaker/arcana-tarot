@@ -24,6 +24,13 @@ function shift(points: HandPoint[], dx: number, dy = 0): HandPoint[] {
   return points.map((point) => ({ ...point, x: point.x + dx, y: point.y + dy }));
 }
 
+function makeNearPinch(): HandPoint[] {
+  const points = makeHand('pinch');
+  const palmLength = Math.hypot(points[9].x - points[0].x, points[9].y - points[0].y);
+  points[4] = { x: points[8].x, y: points[8].y + palmLength * 0.38 };
+  return points;
+}
+
 function arm(interpreter: GestureInterpreter, time = 0): void {
   interpreter.process(makeHand(), time);
   interpreter.process(makeHand(), time + 60);
@@ -43,18 +50,36 @@ describe('measureHand', () => {
 });
 
 describe('GestureInterpreter', () => {
-  it('捏合需要连续两帧，释放后才允许下一次捏合', () => {
+  it('捏合需要连续三帧，明显松开后才允许下一次捏合', () => {
     const interpreter = new GestureInterpreter();
     arm(interpreter);
     expect(interpreter.process(makeHand('pinch'), 200).event).toBeNull();
-    expect(interpreter.process(makeHand('pinch'), 260).event).toBe('pinch');
-    expect(interpreter.process(makeHand('pinch'), 320).event).toBeNull();
+    expect(interpreter.process(makeHand('pinch'), 300).event).toBeNull();
+    expect(interpreter.process(makeHand('pinch'), 400).event).toBe('pinch');
     // 仍保持捏合，即使冷却结束也不能重复确认。
-    expect(interpreter.process(makeHand('pinch'), 1000).event).toBeNull();
-    interpreter.process(makeHand(), 1060);
-    interpreter.process(makeHand(), 1120);
-    interpreter.process(makeHand('pinch'), 1180);
-    expect(interpreter.process(makeHand('pinch'), 1240).event).toBe('pinch');
+    expect(interpreter.process(makeHand('pinch'), 1100).event).toBeNull();
+    for (let time = 1200; time <= 1600; time += 100) {
+      expect(interpreter.process(makeNearPinch(), time).event).toBeNull();
+    }
+    for (let time = 1700; time <= 1900; time += 100) {
+      expect(interpreter.process(makeHand('pinch'), time).event).toBeNull();
+    }
+    arm(interpreter, 2000);
+    expect(interpreter.process(makeHand('pinch'), 2200).event).toBeNull();
+    expect(interpreter.process(makeHand('pinch'), 2300).event).toBeNull();
+    expect(interpreter.process(makeHand('pinch'), 2400).event).toBe('pinch');
+  });
+
+  it('指尖只是靠近或短暂闭合时不触发捏合', () => {
+    const interpreter = new GestureInterpreter();
+    arm(interpreter);
+    for (let time = 200; time <= 400; time += 100) {
+      expect(interpreter.process(makeNearPinch(), time)).toEqual({ event: null, pose: 'tracking' });
+    }
+    expect(interpreter.process(makeHand('pinch'), 500).event).toBeNull();
+    expect(interpreter.process(makeHand('pinch'), 600).event).toBeNull();
+    expect(interpreter.process(makeNearPinch(), 700).event).toBeNull();
+    expect(interpreter.process(makeHand('pinch'), 800).event).toBeNull();
   });
 
   it('握拳需要连续三帧，张手后才能在抽牌场景继续', () => {
@@ -102,7 +127,8 @@ describe('GestureInterpreter', () => {
     interpreter.process(null, 480);
     interpreter.process(null, 560);
     expect(interpreter.process(makeHand('pinch'), 960).event).toBeNull();
-    expect(interpreter.process(makeHand('pinch'), 1020).event).toBe('pinch');
+    expect(interpreter.process(makeHand('pinch'), 1060).event).toBeNull();
+    expect(interpreter.process(makeHand('pinch'), 1160).event).toBe('pinch');
   });
 
   it('从最近的横移起点测速，停顿后快速挥动仍可确认', () => {
@@ -191,11 +217,14 @@ describe('GestureInterpreter', () => {
     const interpreter = new GestureInterpreter();
     arm(interpreter);
     interpreter.process(makeHand('pinch'), 200);
-    expect(interpreter.process(makeHand('pinch'), 260).event).toBe('pinch');
+    interpreter.process(makeHand('pinch'), 300);
+    expect(interpreter.process(makeHand('pinch'), 400).event).toBe('pinch');
     interpreter.reset();
     expect(interpreter.process(makeHand('pinch'), 1000).event).toBeNull();
     expect(interpreter.process(makeHand(), 1060).event).toBeNull();
     expect(interpreter.process(makeHand(), 1120).event).toBeNull();
-    interpreter.process(makeHand('pinch'), 1180);
+    expect(interpreter.process(makeHand('pinch'), 1180).event).toBeNull();
+    expect(interpreter.process(makeHand('pinch'), 1280).event).toBeNull();
+    expect(interpreter.process(makeHand('pinch'), 1380).event).toBe('pinch');
   });
 });

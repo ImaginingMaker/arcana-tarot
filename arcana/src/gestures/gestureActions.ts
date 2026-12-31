@@ -13,12 +13,12 @@ export interface GestureGuide {
 export const GESTURE_GUIDES: Record<Phase, GestureGuide> = {
   'deck-select': {
     title: '选择牌组',
-    detail: '张开手掌，向左挥切下一组、向右挥回上一组；拇指与食指捏合，确认当前牌组。',
+    detail: '张开手掌，向左挥切下一组、向右挥回上一组；拇指与食指捏合并短暂停留，确认当前牌组。',
     short: '左右挥动切换 · 捏合进入',
   },
   question: {
     title: '提问与洗牌',
-    detail: '先用键盘写下问题；点击空白处退出输入后，捏合拇指与食指即可开始洗牌。',
+    detail: '先用键盘写下问题；点击空白处退出输入，再捏合拇指与食指并短暂停留，即可开始洗牌。',
     short: '捏合开始洗牌 · 输入时暂停',
   },
   shuffle: { title: '洗牌中', detail: '洗牌进行中，手势暂时停用。', short: '洗牌中 · 手势暂停' },
